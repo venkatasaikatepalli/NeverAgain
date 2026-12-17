@@ -67,10 +67,10 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.AllowAny'],
 }
 
-GROQ_API_KEY = os.getenv('GROQ_API_KEY', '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')
+GROQ_API_KEY = os.getenv('GROQ_API_KEY', '')
 GROQ_MODEL = os.getenv('GROQ_MODEL', 'openai/gpt-oss-20b')
 HINDSIGHT_API_URL = os.getenv('HINDSIGHT_API_URL', 'https://api.hindsight.ai').rstrip('/')
-HINDSIGHT_API_KEY = os.getenv('HINDSIGHT_API_KEY', 'hsk_d5639cb37fd0d826843890a4bae324a1_10efe7125938ed78')
+HINDSIGHT_API_KEY = os.getenv('HINDSIGHT_API_KEY', '')
 HINDSIGHT_NAMESPACE = os.getenv('HINDSIGHT_NAMESPACE', 'NeverAgain')
 
 ROOT_URLCONF = 'neveragain_backend.urls'

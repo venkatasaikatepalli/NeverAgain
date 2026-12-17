@@ -1,8 +1,13 @@
 node_modules/
+UI/node_modules/
+UI/dist/
 build/
 dist/
 coverage/
 .DS_Store
 *.log
+.venv/
+.env
+backend/.env
 .env*
-.env.example
+backend/db.sqlite3
