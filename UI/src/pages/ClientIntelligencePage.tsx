@@ -173,14 +173,14 @@ export const ClientIntelligencePage: React.FC<ClientIntelligencePageProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
+          {/* <button
             type="button"
             onClick={() => setShowOnboarding((open) => !open)}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-sm border border-teal-border bg-teal-container text-teal-text hover:bg-surface-subtle font-label text-label-lg transition-colors duration-150 cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             <span>Onboard New Client</span>
-          </button>
+          </button> */}
           <button
             type="button"
             onClick={() => onNavigate('decision-studio', client.id)}

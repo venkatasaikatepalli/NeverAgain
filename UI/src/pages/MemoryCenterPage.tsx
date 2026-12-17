@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Save, TrendingUp } from 'lucide-react';
-import { computeOverviewMetrics } from '../services/neverAgainApi';
+import { computeOverviewMetrics, listRecordedDecisionsRemote } from '../services/neverAgainApi';
 import { MemoryFilterCategory, NeverAgainStoreState } from '../types/neveragain';
 import { parseInrInput } from '../utils/formatters';
 
@@ -32,7 +32,7 @@ export const MemoryCenterPage: React.FC<MemoryCenterPageProps> = ({
 }) => {
   const [activeFilter, setActiveFilter] = useState<MemoryFilterCategory>('all');
   const [relatedDecision, setRelatedDecision] = useState(
-    state.pendingDecisions[0]?.label ?? 'DEC-2026-094 — Vertex Solutions (Extend credit)'
+    state.pendingDecisions[0]?.label ?? 'Select a recorded decision'
   );
   const [actualOutcome, setActualOutcome] = useState('Recovered in full');
   const [amountRecoveredText, setAmountRecoveredText] = useState('₹2,10,000');
@@ -45,9 +45,22 @@ export const MemoryCenterPage: React.FC<MemoryCenterPageProps> = ({
     'UTR-HDFC-9948210 · Signed_UAT_Nov26.pdf'
   );
   const [savedToast, setSavedToast] = useState<string | null>(null);
+  const [recordedDecisions, setRecordedDecisions] = useState(state.pendingDecisions);
+
+  useEffect(() => {
+    listRecordedDecisionsRemote()
+      .then((decisions) => {
+        setRecordedDecisions(decisions);
+        setRelatedDecision((current) => decisions.some((d) => d.label === current) ? current : decisions[0]?.label ?? '');
+      })
+      .catch(() => {
+        setRecordedDecisions(state.pendingDecisions);
+        setRelatedDecision((current) => current || state.pendingDecisions[0]?.label || '');
+      });
+  }, [state.pendingDecisions]);
 
   const metrics = computeOverviewMetrics(state);
-  const verifiedOutcomeCount = 116 + state.memories.filter((m) => m.isVerified).length;
+  const verifiedOutcomeCount = state.memories.filter((m) => m.isVerified).length;
 
   const filteredMemories = useMemo(() => {
     if (activeFilter === 'all') return state.memories;
@@ -56,6 +69,10 @@ export const MemoryCenterPage: React.FC<MemoryCenterPageProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!relatedDecision.trim()) {
+      setSavedToast('Record a human decision before adding an outcome.');
+      return;
+    }
     const memoryId = onRecordOutcome({
       relatedDecisionLabel: relatedDecision,
       actualOutcome,
@@ -252,11 +269,12 @@ export const MemoryCenterPage: React.FC<MemoryCenterPageProps> = ({
                   onChange={(e) => setRelatedDecision(e.target.value)}
                   className="w-full rounded-sm border border-outline-variant bg-surface px-3 py-2 text-body-sm text-on-surface focus:border-intelligence-teal focus:ring-1 focus:ring-intelligence-teal"
                 >
-                  {state.pendingDecisions.map((d) => (
+                  {recordedDecisions.map((d) => (
                     <option key={d.id} value={d.label}>
                       {d.label}
                     </option>
                   ))}
+                  {recordedDecisions.length === 0 && <option value="">No recorded decisions yet</option>}
                 </select>
               </div>
 
@@ -366,7 +384,8 @@ export const MemoryCenterPage: React.FC<MemoryCenterPageProps> = ({
 
               <button
                 type="submit"
-                className="mt-1 w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-sm bg-primary text-on-primary hover:bg-primary-soft font-label text-label-lg transition-colors duration-150 cursor-pointer"
+                disabled={!relatedDecision.trim()}
+                className="mt-1 w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-sm bg-primary text-on-primary hover:bg-primary-soft font-label text-label-lg transition-colors duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Save className="w-4 h-4 text-intelligence-teal" aria-hidden="true" />
                 <span>Record Verified Outcome</span>
@@ -391,19 +410,21 @@ export const MemoryCenterPage: React.FC<MemoryCenterPageProps> = ({
 
             <div className="p-3 rounded-sm bg-background border border-outline-variant">
               <span className="font-label text-label-sm text-on-surface-variant">
-                BEFORE EXP-2026-082 (OCT 2026)
+                BEFORE VERIFIED OUTCOMES
               </span>
               <p className="text-body-sm text-on-surface mt-1">
-                Agent recommended <strong>Standard Credit Approval</strong> whenever a client&apos;s historical collection rate exceeded 80%.
+                Recommendations used <strong>current ledger data</strong> and no confirmed organizational outcome history.
               </p>
             </div>
 
             <div className="p-3 rounded-sm bg-teal-container border border-teal-border">
               <span className="font-label text-label-sm text-teal-text">
-                AFTER EXP-2026-082 &amp; EXP-2026-091 (DEC 2026)
+                AFTER VERIFIED OUTCOMES
               </span>
               <p className="text-body-sm text-on-surface mt-1">
-                Agent now requires <strong>50% milestone advance + signed UAT</strong> whenever payment delay widens &gt;10 days, preventing repeat ₹3.5L exposure.
+                {verifiedOutcomeCount > 0
+                  ? `NeverAgain has retained ${verifiedOutcomeCount} verified outcome${verifiedOutcomeCount === 1 ? '' : 's'} and weights them in future decision guidance.`
+                  : 'Record a verified outcome to establish a future NeverAgain recommendation pattern.'}
               </p>
             </div>
           </section>

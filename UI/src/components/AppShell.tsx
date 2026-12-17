@@ -36,6 +36,7 @@ const NAV_ITEMS: { route: PageRoute; label: string; icon: React.ComponentType<{ 
   { route: 'client-intelligence', label: 'Client Intelligence', icon: Building2 },
   { route: 'decision-studio', label: 'Decision Studio', icon: Scale },
   { route: 'memory-center', label: 'Memory Center', icon: Brain },
+  { route: 'test-suite', label: 'Data Loading*', icon: Database },
 ];
 
 const PERIOD_OPTIONS: NeverAgainStoreState['selectedPeriod'][] = [
@@ -388,14 +389,14 @@ export const AppShell: React.FC<AppShellProps> = ({
             </div>
 
             {/* Upload Data CTA */}
-            <button
+            {/* <button
               type="button"
               onClick={() => onNavigate('data-center')}
               className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-sm bg-primary text-on-primary hover:bg-primary-soft transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Upload className="w-3.5 h-3.5" aria-hidden="true" />
               <span className="font-label text-label-md">Upload Data</span>
-            </button>
+            </button> */}
 
             {/* User Profile Badge */}
             <div ref={profileRef} className="relative">

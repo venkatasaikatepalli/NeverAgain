@@ -6,6 +6,7 @@ import { DecisionStudioPage } from './pages/DecisionStudioPage';
 import { MemoryCenterPage } from './pages/MemoryCenterPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { DataLoadingPage } from './pages/DataLoadingPage';
 import {
   computeOverviewMetrics,
   fetchWorkspaceState,
@@ -32,7 +33,10 @@ import {
 export default function App() {
   const [state, setState] = useState<NeverAgainStoreState>(() => loadWorkspaceState());
   const [activeRoute, setActiveRoute] = useState<PageRoute>('overview');
-  const [selectedClientId, setSelectedClientId] = useState<string>('vertex-solutions');
+  const [selectedClientId, setSelectedClientId] = useState<string>(() => {
+    const initial = loadWorkspaceState();
+    return initial.clients[0]?.id ?? '';
+  });
 
   const selectedClient =
     state.clients.find((c) => c.id === selectedClientId) ?? state.clients[0];
@@ -56,14 +60,14 @@ export default function App() {
   const handleResetDemoData = () => {
     const fresh = resetWorkspaceState();
     setState(fresh);
-    setSelectedClientId('vertex-solutions');
+    setSelectedClientId(fresh.clients[0]?.id ?? '');
     resetNeverAgainRemote().then(async () => {
       const remote = await fetchWorkspaceState();
       if (remote) {
         setState(remote);
         saveWorkspaceState(remote);
       }
-      setSelectedClientId('vertex-solutions');
+      setSelectedClientId(remote?.clients[0]?.id ?? '');
     }).catch(() => undefined);
   };
 
@@ -191,6 +195,10 @@ export default function App() {
       breadcrumb: 'Memory Center',
       title: 'Memory Center — Organizational Learning & Outcomes',
     },
+    'test-suite': {
+      breadcrumb: 'Data Loading',
+      title: 'NeverAgain — Incremental Data Loading and Hindsight Sync',
+    },
     settings: {
       breadcrumb: 'Settings',
       title: 'Settings & Hindsight Configuration',
@@ -261,6 +269,7 @@ export default function App() {
       {activeRoute === 'memory-center' && (
         <MemoryCenterPage state={state} onRecordOutcome={handleRecordOutcome} />
       )}
+      {activeRoute === 'test-suite' && <DataLoadingPage />}
       {activeRoute === 'settings' && (
         <SettingsPage settings={state.settings} onSaveSettings={handleSaveSettings} />
       )}

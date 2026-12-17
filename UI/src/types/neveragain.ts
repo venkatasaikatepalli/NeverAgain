@@ -4,6 +4,7 @@ export type PageRoute =
   | 'client-intelligence'
   | 'decision-studio'
   | 'memory-center'
+  | 'test-suite'
   | 'settings';
 
 export type RiskLevel = 'High Risk' | 'Medium Risk' | 'Low Risk';

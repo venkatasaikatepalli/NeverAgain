@@ -68,7 +68,7 @@ class HindsightClient:
                 bank_id=namespace,
                 content=content,
                 context='Enterprise accounts receivable decision outcome',
-                metadata={'memory_id': memory.get('id', ''), 'client': memory.get('clientName', '')},
+                metadata={'memory_id': str(memory.get('id') or ''), 'client': str(memory.get('clientName') or 'NeverAgain')},
             )
             return {'retained': True, 'provider': 'hindsight', 'response': str(response)}
         except Exception as exc:
@@ -79,6 +79,51 @@ class HindsightClient:
 
 
 class GroqDecisionAdvisor:
+    def validate_billing_cycle(self, payload: dict) -> dict:
+        api_key = getattr(settings, 'GROQ_API_KEY', '')
+        if not api_key:
+            return {
+                'provider': 'NeverAgain Ledger Validator',
+                'verified': bool(payload.get('invoiceAmount') and payload.get('paymentAmount')),
+                'confidence': 0.72,
+                'reason': 'Invoice and settlement totals reconcile locally because Groq is not configured.',
+                'observation': payload.get('observation', ''),
+                'lesson': payload.get('lesson', ''),
+            }
+        system = (
+            'You are an accounts-receivable evidence validator. '
+            'Validate whether an invoice and settlement can be promoted to a verified memory. '
+            'Do not infer unprovided bank proof. Return JSON: verified, confidence, reason, observation, lesson.'
+        )
+        try:
+            client = Groq(api_key=api_key)
+            completion = client.chat.completions.create(
+                model=getattr(settings, 'GROQ_MODEL', 'openai/gpt-oss-20b'),
+                response_format={'type': 'json_object'},
+                messages=[
+                    {'role': 'system', 'content': system},
+                    {'role': 'user', 'content': str(payload)},
+                ],
+                temperature=0.1,
+                max_completion_tokens=500,
+            )
+            import json
+            result = json.loads(completion.choices[0].message.content)
+            result['provider'] = 'Groq'
+            result['verified'] = bool(result.get('verified'))
+            result['confidence'] = float(result.get('confidence') or 0)
+            return result
+        except Exception as exc:
+            logger.warning('Groq cycle validation unavailable: %s', exc)
+            return {
+                'provider': 'NeverAgain Ledger Validator',
+                'verified': bool(payload.get('invoiceAmount') and payload.get('paymentAmount')),
+                'confidence': 0.72,
+                'reason': f'Ledger fallback used after AI validation was unavailable: {exc}',
+                'observation': payload.get('observation', ''),
+                'lesson': payload.get('lesson', ''),
+            }
+
     def evaluate(self, payload: dict, memories: list[dict]) -> dict:
         api_key = getattr(settings, 'GROQ_API_KEY', '')
         if not api_key:

@@ -7,10 +7,11 @@ import uuid
 
 from django.conf import settings
 from django.core.management import call_command
+from django.utils import timezone
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
-from .models import ClientAccount, DecisionRecord, ImportBatch, OutcomeRecord, Transaction, WorkspaceSnapshot
+from .models import ClientAccount, ClientInteraction, ClientObservation, DecisionRecord, HindsightIndexEvent, ImportBatch, LearningRecord, OutcomeRecord, TestSuiteRun, Transaction, WorkspaceSnapshot
 from .services import GroqDecisionAdvisor, HindsightClient
 
 
@@ -129,10 +130,42 @@ def workspace(request):
     if not isinstance(state.get('clients'), list):
         state['clients'] = []
 
-    db_ids = {client.client_id for client in ClientAccount.objects.all()}
-    state_clients = [client for client in state['clients'] if client.get('id') not in db_ids]
-    state_clients.extend(db_client_to_workspace(client) for client in ClientAccount.objects.all().order_by('-created_at'))
-    state['clients'] = state_clients
+    state['clients'] = [
+        db_client_to_workspace(client)
+        for client in ClientAccount.objects.all().order_by('-created_at')
+    ]
+    db_outcomes = OutcomeRecord.objects.select_related().order_by('-created_at')
+    state['memories'] = [{
+        'id': outcome.memory_id,
+        'clientId': next((client.client_id for client in ClientAccount.objects.all() if client.name in outcome.related_decision), ''),
+        'clientName': next((client.name for client in ClientAccount.objects.all() if client.name in outcome.related_decision), 'NeverAgain Client'),
+        'date': outcome.created_at.strftime('%d %b %Y'),
+        'categories': ['successful' if outcome.is_verified else 'failed', 'client'],
+        'badgeLabel': 'AI Verified Outcome' if outcome.is_verified else 'Verification Needed',
+        'badgeTone': 'success' if outcome.is_verified else 'warning',
+        'situation': outcome.related_decision,
+        'decision': outcome.outcome_description,
+        'outcome': outcome.actual_outcome,
+        'lessonLearned': outcome.supporting_evidence,
+        'isVerified': outcome.is_verified,
+    } for outcome in db_outcomes]
+
+    db_decisions = DecisionRecord.objects.order_by('-created_at')
+    state['pendingDecisions'] = [{
+        'id': decision.decision_id,
+        'label': f'{decision.decision_id} — {decision.client_id} ({decision.decision_type})',
+        'clientId': decision.client_id,
+        'clientName': next((client.name for client in ClientAccount.objects.all() if client.client_id == decision.client_id), 'NeverAgain Client'),
+        'decisionType': decision.decision_type,
+        'choice': decision.choice,
+        'proposedAmountInr': float(decision.proposed_amount_inr),
+        'date': decision.created_at.strftime('%d %b %Y'),
+    } for decision in db_decisions]
+    state.setdefault('learningActivity', [])
+    state.setdefault('uploadedPreviewRows', [])
+    state.setdefault('previousImports', [])
+    state.setdefault('experiencesRecalledCount', 0)
+    state.setdefault('lessonsLearnedCount', 0)
     snapshot.state = state
     snapshot.save(update_fields=['state', 'updated_at'])
     return Response(state)
@@ -218,6 +251,25 @@ def evaluate_decision(request):
             'evidenceReferences': [{'code': code, 'isMemory': False} for code in invoice_refs] + [{'code': code, 'isMemory': True} for code in memory_refs],
         },
     })
+
+
+@api_view(['GET'])
+def list_decisions(request):
+    data = []
+    for decision in DecisionRecord.objects.order_by('-created_at'):
+        client = ClientAccount.objects.filter(client_id=decision.client_id).first()
+        client_name = client.name if client else 'NeverAgain Client'
+        data.append({
+            'id': decision.decision_id,
+            'label': f'{decision.decision_id} — {client_name} ({decision.decision_type})',
+            'clientId': decision.client_id,
+            'clientName': client_name,
+            'decisionType': decision.decision_type,
+            'choice': decision.choice,
+            'proposedAmountInr': float(decision.proposed_amount_inr),
+            'date': decision.created_at.strftime('%d %b %Y'),
+        })
+    return Response(data)
 
 
 @api_view(['POST'])
@@ -312,6 +364,413 @@ def stage_csv(request):
     snapshot.state = state
     snapshot.save(update_fields=['state', 'updated_at'])
     return Response({'fileName': file.name, 'totalRows': total, 'acceptedCount': accepted, 'rejectedCount': rejected, 'duplicateIdsCount': duplicate, 'invalidDatesCount': invalid, 'missingValuesCount': missing, 'previewRows': preview[:8]})
+def test_suite_event_payload(run, event=None):
+    events = HindsightIndexEvent.objects.filter(run=run).order_by('created_at')
+    return {
+        'runId': run.run_id,
+        'status': run.status,
+        'totalSteps': run.total_steps,
+        'completedSteps': run.completed_steps,
+        'progressPct': round((run.completed_steps / run.total_steps * 100) if run.total_steps else 0, 1),
+        'latestEvent': {
+            'clientName': event.client.name,
+            'clientCode': event.client.code,
+            'billingCycle': event.billing_cycle,
+            'status': event.status,
+            'invoicesIndexed': event.invoices_indexed,
+            'paymentsIndexed': event.payments_indexed,
+            'hindsight': event.hindsight_result,
+            'recall': event.recall_result,
+            'aiValidation': event.ai_validation_result,
+        } if event else None,
+        'events': [{
+            'clientName': item.client.name,
+            'clientCode': item.client.code,
+            'billingCycle': item.billing_cycle,
+            'status': item.status,
+            'invoicesIndexed': item.invoices_indexed,
+            'paymentsIndexed': item.payments_indexed,
+            'hindsight': item.hindsight_result,
+            'recall': item.recall_result,
+            'aiValidation': item.ai_validation_result,
+        } for item in events],
+    }
+
+
+@api_view(['POST'])
+def start_test_suite(request):
+    HindsightIndexEvent.objects.all().delete()
+    TestSuiteRun.objects.all().delete()
+    run = TestSuiteRun.objects.create(
+        run_id=f"NA-SUIT-{uuid.uuid4().hex[:8].upper()}",
+        status='Ready',
+        total_steps=ClientAccount.objects.filter(country='India').count() * 24,
+    )
+    return Response(test_suite_event_payload(run))
+
+
+@api_view(['POST'])
+def next_test_suite_step(request):
+    run = TestSuiteRun.objects.filter(status__in=['Ready', 'Running']).order_by('-started_at').first()
+    if not run:
+        run = TestSuiteRun.objects.create(
+            run_id=f"NA-SUIT-{uuid.uuid4().hex[:8].upper()}",
+            status='Ready',
+            total_steps=ClientAccount.objects.filter(country='India').count() * 24,
+        )
+
+    if run.completed_steps >= run.total_steps:
+        run.status = 'Completed'
+        run.completed_at = timezone.now()
+        run.save(update_fields=['status', 'completed_at'])
+        return Response(test_suite_event_payload(run))
+
+    clients = list(ClientAccount.objects.filter(country='India').order_by('code'))
+    if not clients:
+        run.status = 'Blocked'
+        run.save(update_fields=['status'])
+        return Response(test_suite_event_payload(run), status=400)
+
+    step = run.completed_steps
+    client = clients[step // 24]
+    cycle_offset = step % 24
+    year = 2025 + cycle_offset // 12
+    month = cycle_offset % 12 + 1
+    billing_cycle = f"{year}-{month:02d}"
+
+    invoice_date = date(year, month, 10)
+    due_date = invoice_date + timedelta(days=client.payment_terms_days)
+    base_amount = Decimal(str(240000 + (step % 24) * 5000 + (step // 24) * 12500))
+    invoice_id = f"NA-SUITE-{client.code}-{billing_cycle}-INV"
+    payment_id = f"NA-SUITE-{client.code}-{billing_cycle}-PAY"
+
+    invoice, _ = Transaction.objects.update_or_create(
+        transaction_id=invoice_id,
+        defaults={'client': client, 'transaction_type': 'Invoice', 'transaction_date': invoice_date, 'due_date': due_date, 'amount_inr': base_amount, 'reference': f'PO-{client.code}-{billing_cycle}', 'description': f'NeverAgain incremental billing cycle {billing_cycle}'},
+    )
+    payment_amount = base_amount * (Decimal('0.55') if client.risk_level == 'High Risk' else (Decimal('0.80') if client.risk_level == 'Medium Risk' else Decimal('0.95')))
+    payment, _ = Transaction.objects.update_or_create(
+        transaction_id=payment_id,
+        defaults={'client': client, 'transaction_type': 'Payment', 'transaction_date': min(date.today(), due_date - timedelta(days=5)), 'due_date': None, 'amount_inr': payment_amount.quantize(Decimal('1')), 'reference': f'UTR-{client.code}-{billing_cycle}', 'description': f'NeverAgain incremental settlement for {billing_cycle}'},
+    )
+
+    ai_validation = GroqDecisionAdvisor().validate_billing_cycle({
+        'clientName': client.name,
+        'clientRiskLevel': client.risk_level,
+        'billingCycle': billing_cycle,
+        'invoiceId': invoice.transaction_id,
+        'invoiceAmount': float(base_amount),
+        'paymentId': payment.transaction_id,
+        'paymentAmount': float(payment.amount_inr),
+        'paymentReference': payment.reference,
+        'observation': f'Billing cycle {billing_cycle} was indexed with invoice and payment activity.',
+        'lesson': f'NeverAgain observed {client.risk_level} payment behavior for {billing_cycle}.',
+    })
+    ai_verified = bool(ai_validation.get('verified'))
+
+    memory = {
+        'id': f"NA-INDEX-{client.code}-{billing_cycle}",
+        'clientName': client.name,
+        'situation': f"Billing cycle {billing_cycle} was indexed with invoice and payment activity.",
+        'decision': f"Invoice {invoice.transaction_id} and payment {payment.transaction_id} loaded incrementally.",
+        'outcome': f"Invoice ₹{base_amount:,.0f}; settlement ₹{payment.amount_inr:,.0f}.",
+        'lessonLearned': ai_validation.get('lesson') or f"NeverAgain observed {client.risk_level} payment behavior for {billing_cycle}.",
+        'isVerified': ai_verified,
+    }
+    namespace = getattr(settings, 'HINDSIGHT_NAMESPACE', 'NeverAgain')
+    hindsight_result = HindsightClient().retain(namespace, memory)
+    recalled = HindsightClient().recall(namespace, client.name, f"Incremental billing cycle {billing_cycle} payment behavior", [])
+
+    event = HindsightIndexEvent.objects.create(
+        run=run,
+        client=client,
+        billing_cycle=billing_cycle,
+        status='Indexed' if hindsight_result.get('retained') else 'Indexed locally',
+        invoices_indexed=1,
+        payments_indexed=1,
+        hindsight_result=hindsight_result,
+        recall_result={'results': recalled[:3]},
+        ai_validation_result=ai_validation,
+    )
+    run.status = 'Running'
+    run.completed_steps += 1
+    if run.completed_steps >= run.total_steps:
+        run.status = 'Completed'
+        run.completed_at = timezone.now()
+    run.save(update_fields=['status', 'completed_steps', 'completed_at'])
+
+    return Response(test_suite_event_payload(run, event))
+
+
+@api_view(['GET'])
+def data_loading_status(request):
+    clients = []
+    for client in ClientAccount.objects.filter(country='India').order_by('code'):
+        cycles = []
+        transactions = client.transactions.all()
+        loaded_cycles = sorted({row.transaction_date.strftime('%Y-%m') for row in transactions.filter(transaction_id__startswith='NA-SUITE-')})
+        for year in (2025, 2026):
+            for month in range(1, 13):
+                cycle = f'{year}-{month:02d}'
+                cycles.append({
+                    'billingCycle': cycle,
+                    'loaded': cycle in loaded_cycles,
+                    'invoiceCount': client.transactions.filter(transaction_type='Invoice', transaction_date__year=year, transaction_date__month=month).count(),
+                    'paymentCount': client.transactions.filter(transaction_type='Payment', transaction_date__year=year, transaction_date__month=month).count(),
+                })
+        clients.append({
+            'clientId': client.client_id,
+            'clientCode': client.code,
+            'clientName': client.name,
+            'riskLevel': client.risk_level,
+            'loadedCycles': len(loaded_cycles),
+            'transactionCount': client.transactions.count(),
+            'observationCount': client.observations.count(),
+            'interactionCount': client.interactions.count(),
+            'decisionCount': DecisionRecord.objects.filter(client_id=client.client_id).count(),
+            'outcomeCount': OutcomeRecord.objects.filter(related_decision__contains=client.name).count(),
+            'learningCount': client.learning_records.count(),
+            'hindsightEventCount': client.index_events.count(),
+            'hindsightSyncedCount': client.index_events.filter(status__startswith='Synced').count(),
+            'cycles': cycles,
+        })
+
+    latest_events = HindsightIndexEvent.objects.select_related('client').order_by('-created_at')[:20]
+    return Response({
+        'status': 'Ready' if clients else 'No clients loaded',
+        'clientCount': len(clients),
+        'totalLoadedCycles': sum(c['loadedCycles'] for c in clients),
+        'hindsight': {
+            'status': 'Configured' if getattr(settings, 'HINDSIGHT_API_KEY', '') else 'Local fallback',
+            'namespace': getattr(settings, 'HINDSIGHT_NAMESPACE', 'NeverAgain'),
+            'indexedEvents': HindsightIndexEvent.objects.count(),
+            'syncedEvents': HindsightIndexEvent.objects.filter(status__startswith='Synced').count(),
+            'localFallbackEvents': HindsightIndexEvent.objects.exclude(status__startswith='Synced').count(),
+            'observationCount': ClientObservation.objects.count(),
+            'interactionCount': ClientInteraction.objects.count(),
+            'decisionCount': DecisionRecord.objects.count(),
+            'outcomeCount': OutcomeRecord.objects.count(),
+            'learningCount': LearningRecord.objects.count(),
+            'aiValidatedEvents': HindsightIndexEvent.objects.filter(ai_validation_result__verified=True).count(),
+            'latest': [{
+                'clientName': event.client.name,
+                'billingCycle': event.billing_cycle,
+                'status': event.status,
+                'hindsight': event.hindsight_result,
+                'recall': event.recall_result,
+                'aiValidation': event.ai_validation_result,
+            } for event in latest_events],
+        },
+        'clients': clients,
+    })
+
+
+@api_view(['POST'])
+def load_billing_cycle(request):
+    client_id = str(request.data.get('clientId', '')).strip()
+    billing_cycle = str(request.data.get('billingCycle', '')).strip()
+    try:
+        client = ClientAccount.objects.get(client_id=client_id)
+    except ClientAccount.DoesNotExist:
+        return Response({'detail': 'NeverAgain client was not found.'}, status=404)
+    try:
+        year_text, month_text = billing_cycle.split('-')
+        year = int(year_text)
+        month = int(month_text)
+        invoice_date = date(year, month, 10)
+    except (ValueError, AttributeError):
+        return Response({'detail': 'Billing cycle must use YYYY-MM.'}, status=400)
+
+    due_date = invoice_date + timedelta(days=client.payment_terms_days)
+    invoice_id = f'NA-SUITE-{client.code}-{billing_cycle}-INV'
+    if client.transactions.filter(transaction_id=invoice_id).exists():
+        return Response({'detail': f'{billing_cycle} is already loaded for {client.name}.', 'alreadyLoaded': True, 'billingCycle': billing_cycle}, status=409)
+    existing_invoice = client.transactions.filter(transaction_type='Invoice', transaction_date__year=year, transaction_date__month=month).first()
+    base_amount = existing_invoice.amount_inr if existing_invoice else Decimal(str(240000 + (month * 5000) + (year - 2025) * 60000))
+    payment_id = f'NA-SUITE-{client.code}-{billing_cycle}-PAY'
+
+    invoice, _ = Transaction.objects.update_or_create(
+        transaction_id=invoice_id,
+        defaults={'client': client, 'transaction_type': 'Invoice', 'transaction_date': invoice_date, 'due_date': due_date, 'amount_inr': base_amount, 'reference': f'PO-{client.code}-{billing_cycle}', 'description': f'NeverAgain incremental billing cycle {billing_cycle}'},
+    )
+    payment_ratio = Decimal('0.55') if client.risk_level == 'High Risk' else (Decimal('0.80') if client.risk_level == 'Medium Risk' else Decimal('0.95'))
+    payment_amount = (base_amount * payment_ratio).quantize(Decimal('1'))
+    payment, _ = Transaction.objects.update_or_create(
+        transaction_id=payment_id,
+        defaults={'client': client, 'transaction_type': 'Payment', 'transaction_date': min(date.today(), due_date - timedelta(days=5)), 'due_date': None, 'amount_inr': payment_amount, 'reference': f'UTR-{client.code}-{billing_cycle}', 'description': f'NeverAgain incremental settlement for {billing_cycle}'},
+    )
+
+    ai_validation = GroqDecisionAdvisor().validate_billing_cycle({
+        'clientName': client.name,
+        'clientRiskLevel': client.risk_level,
+        'billingCycle': billing_cycle,
+        'invoiceId': invoice.transaction_id,
+        'invoiceAmount': float(base_amount),
+        'paymentId': payment.transaction_id,
+        'paymentAmount': float(payment.amount_inr),
+        'paymentReference': payment.reference,
+        'observation': f'{client.name} loaded invoice and settlement activity for {billing_cycle}.',
+        'lesson': f'NeverAgain observed {client.risk_level} payment behavior and a settlement ratio of {payment.amount_inr / base_amount:.2f}.',
+    })
+    ai_verified = bool(ai_validation.get('verified'))
+
+    validated_observation = ai_validation.get('observation') or f'{client.name} loaded invoice and settlement activity for {billing_cycle}.'
+    validated_lesson = ai_validation.get('lesson') or f'NeverAgain observed {client.risk_level} payment behavior and a settlement ratio of {payment.amount_inr / base_amount:.2f}.'
+
+    ClientObservation.objects.update_or_create(
+        client=client, billing_cycle=billing_cycle,
+        defaults={'observation': validated_observation, 'is_verified': ai_verified},
+    )
+    ClientInteraction.objects.update_or_create(
+        client=client, billing_cycle=billing_cycle,
+        defaults={'title': f'Billing cycle {billing_cycle} review', 'summary': f'Reviewed invoice {invoice.transaction_id} and payment {payment.transaction_id}.'},
+    )
+    decision_id = f'NA-CYCLE-{client.code}-{billing_cycle}'
+    DecisionRecord.objects.update_or_create(
+        decision_id=decision_id,
+        defaults={'client_id': client.client_id, 'decision_type': 'Review billing cycle', 'choice': 'Monitor settlement', 'proposed_amount_inr': base_amount},
+    )
+    OutcomeRecord.objects.update_or_create(
+        memory_id=f'NA-OUTCOME-{client.code}-{billing_cycle}',
+        defaults={'related_decision': f'{decision_id} — {client.name}', 'actual_outcome': f'Settlement loaded: ₹{payment.amount_inr:,.0f}', 'amount_recovered_inr': payment.amount_inr, 'is_verified': ai_verified, 'supporting_evidence': f"{payment.reference} · AI: {ai_validation.get('reason', 'Validated locally')}", 'outcome_description': f"Billing cycle {billing_cycle} invoice and payment reconciliation; confidence {float(ai_validation.get('confidence') or 0):.0%}."},
+    )
+    LearningRecord.objects.update_or_create(
+        client=client, billing_cycle=billing_cycle,
+        defaults={'lesson': validated_lesson, 'is_verified': ai_verified},
+    )
+
+    memory = {
+        'id': f'NA-INDEX-{client.code}-{billing_cycle}',
+        'clientName': client.name,
+        'situation': f'Billing cycle {billing_cycle} was loaded with invoice and payment activity.',
+        'decision': f'Invoice {invoice.transaction_id} and payment {payment.transaction_id} loaded.',
+        'outcome': f'Invoice ₹{base_amount:,.0f}; settlement ₹{payment.amount_inr:,.0f}.',
+        'lessonLearned': validated_lesson,
+        'isVerified': ai_verified,
+    }
+    namespace = getattr(settings, 'HINDSIGHT_NAMESPACE', 'NeverAgain')
+    hindsight_result = HindsightClient().retain(namespace, memory)
+    recalled = HindsightClient().recall(namespace, client.name, f'Billing cycle {billing_cycle} payment behavior and outstanding invoices', [])
+
+    run = TestSuiteRun.objects.order_by('-started_at').first()
+    if not run:
+        run = TestSuiteRun.objects.create(run_id=f'NA-LOAD-{uuid.uuid4().hex[:8].upper()}', status='Ready', total_steps=24)
+    event = HindsightIndexEvent.objects.create(
+        run=run,
+        client=client,
+        billing_cycle=billing_cycle,
+        status='Synced' if hindsight_result.get('retained') else 'Database loaded; Hindsight local fallback',
+        invoices_indexed=1,
+        payments_indexed=1,
+        hindsight_result=hindsight_result,
+        recall_result={'results': recalled[:3]},
+        ai_validation_result=ai_validation,
+    )
+    run.status = 'Loading'
+    run.completed_steps = HindsightIndexEvent.objects.filter(run=run).count()
+    run.save(update_fields=['status', 'completed_steps'])
+
+    status_response = data_loading_status(getattr(request, '_request', request))
+    return Response({
+        'loaded': True,
+        'clientName': client.name,
+        'billingCycle': billing_cycle,
+        'invoiceId': invoice.transaction_id,
+        'paymentId': payment.transaction_id,
+        'hindsightStatus': event.status,
+        'aiValidation': ai_validation,
+        'hindsight': hindsight_result,
+        'recall': {'results': recalled[:3]},
+        'status': status_response.data,
+    })
+
+
+@api_view(['POST'])
+def load_all_billing_cycles(request):
+    client_id = str(request.data.get('clientId', '')).strip()
+    try:
+        client = ClientAccount.objects.get(client_id=client_id)
+    except ClientAccount.DoesNotExist:
+        return Response({'detail': 'NeverAgain client was not found.'}, status=404)
+
+    run = TestSuiteRun.objects.order_by('-started_at').first()
+    if not run:
+        run = TestSuiteRun.objects.create(run_id=f'NA-FULL-{uuid.uuid4().hex[:8].upper()}', status='Ready', total_steps=24)
+
+    loaded = 0
+    skipped = 0
+    namespace = getattr(settings, 'HINDSIGHT_NAMESPACE', 'NeverAgain')
+
+    for year in (2025, 2026):
+        for month in range(1, 13):
+            billing_cycle = f'{year}-{month:02d}'
+            invoice_id = f'NA-SUITE-{client.code}-{billing_cycle}-INV'
+            payment_id = f'NA-SUITE-{client.code}-{billing_cycle}-PAY'
+            if client.transactions.filter(transaction_id=invoice_id).exists():
+                skipped += 1
+                continue
+
+            invoice_date = date(year, month, 10)
+            due_date = invoice_date + timedelta(days=client.payment_terms_days)
+            base_amount = Decimal(str(240000 + (month * 5000) + (year - 2025) * 60000))
+            invoice = Transaction.objects.create(
+                transaction_id=invoice_id, client=client, transaction_type='Invoice',
+                transaction_date=invoice_date, due_date=due_date, amount_inr=base_amount,
+                reference=f'PO-{client.code}-{billing_cycle}', description=f'NeverAgain incremental billing cycle {billing_cycle}',
+            )
+            payment_ratio = Decimal('0.55') if client.risk_level == 'High Risk' else (Decimal('0.80') if client.risk_level == 'Medium Risk' else Decimal('0.95'))
+            payment_amount = (base_amount * payment_ratio).quantize(Decimal('1'))
+            payment = Transaction.objects.create(
+                transaction_id=payment_id, client=client, transaction_type='Payment',
+                transaction_date=min(date.today(), due_date - timedelta(days=5)), amount_inr=payment_amount,
+                reference=f'UTR-{client.code}-{billing_cycle}', description=f'NeverAgain incremental settlement for {billing_cycle}',
+            )
+
+            ai_validation = GroqDecisionAdvisor().validate_billing_cycle({
+                'clientName': client.name,
+                'clientRiskLevel': client.risk_level,
+                'billingCycle': billing_cycle,
+                'invoiceId': invoice.transaction_id,
+                'invoiceAmount': float(base_amount),
+                'paymentId': payment.transaction_id,
+                'paymentAmount': float(payment.amount_inr),
+                'paymentReference': payment.reference,
+                'observation': f'{client.name} loaded full-cycle invoice and settlement activity for {billing_cycle}.',
+                'lesson': f'NeverAgain observed {client.risk_level} payment behavior and a settlement ratio of {payment.amount_inr / base_amount:.2f}.',
+            })
+            ai_verified = bool(ai_validation.get('verified'))
+            validated_observation = ai_validation.get('observation') or f'{client.name} loaded full-cycle invoice and settlement activity for {billing_cycle}.'
+            validated_lesson = ai_validation.get('lesson') or f'NeverAgain observed {client.risk_level} payment behavior and a settlement ratio of {payment.amount_inr / base_amount:.2f}.'
+
+            ClientObservation.objects.update_or_create(client=client, billing_cycle=billing_cycle, defaults={'observation': validated_observation, 'is_verified': ai_verified})
+            ClientInteraction.objects.update_or_create(client=client, billing_cycle=billing_cycle, defaults={'title': f'Billing cycle {billing_cycle} review', 'summary': f'Reviewed invoice {invoice.transaction_id} and payment {payment.transaction_id}.'})
+            decision_id = f'NA-CYCLE-{client.code}-{billing_cycle}'
+            DecisionRecord.objects.update_or_create(decision_id=decision_id, defaults={'client_id': client.client_id, 'decision_type': 'Review billing cycle', 'choice': 'Monitor settlement', 'proposed_amount_inr': base_amount})
+            OutcomeRecord.objects.update_or_create(memory_id=f'NA-OUTCOME-{client.code}-{billing_cycle}', defaults={'related_decision': f'{decision_id} — {client.name}', 'actual_outcome': f'Settlement loaded: ₹{payment.amount_inr:,.0f}', 'amount_recovered_inr': payment.amount_inr, 'is_verified': ai_verified, 'supporting_evidence': f"{payment.reference} · AI: {ai_validation.get('reason', 'Validated locally')}", 'outcome_description': f"Billing cycle {billing_cycle} invoice and payment reconciliation; confidence {float(ai_validation.get('confidence') or 0):.0%}."})
+            LearningRecord.objects.update_or_create(client=client, billing_cycle=billing_cycle, defaults={'lesson': validated_lesson, 'is_verified': ai_verified})
+
+            memory = {'id': f'NA-FULL-{client.code}-{billing_cycle}', 'clientName': client.name, 'situation': f'Billing cycle {billing_cycle} was loaded in the full NeverAgain cycle action.', 'decision': f'Invoice {invoice.transaction_id} and payment {payment.transaction_id} loaded.', 'outcome': f'Invoice ₹{base_amount:,.0f}; settlement ₹{payment.amount_inr:,.0f}.', 'lessonLearned': f'NeverAgain observed {client.risk_level} payment behavior for {billing_cycle}.', 'isVerified': client.risk_level != 'High Risk'}
+            hindsight_result = HindsightClient().retain(namespace, memory)
+            recalled = HindsightClient().recall(namespace, client.name, f'Billing cycle {billing_cycle} full-cycle payment behavior', [])
+            event, _ = HindsightIndexEvent.objects.get_or_create(run=run, client=client, billing_cycle=billing_cycle, defaults={'status': 'Synced' if hindsight_result.get('retained') else 'Database loaded; Hindsight local fallback', 'invoices_indexed': 1, 'payments_indexed': 1, 'hindsight_result': hindsight_result, 'recall_result': {'results': recalled[:3]}, 'ai_validation_result': ai_validation})
+            loaded += 1
+
+    run.completed_steps = HindsightIndexEvent.objects.filter(run=run).count()
+    run.status = 'Completed'
+    run.save(update_fields=['status', 'completed_steps'])
+    status_response = data_loading_status(getattr(request, '_request', request))
+    return Response({'loaded': True, 'clientName': client.name, 'loadedCycles': loaded, 'skippedCycles': skipped, 'status': status_response.data})
+
+
+@api_view(['GET'])
+def test_suite_status(request):
+    run = TestSuiteRun.objects.order_by('-started_at').first()
+    if not run:
+        return Response({'runId': None, 'status': 'Not started', 'totalSteps': 0, 'completedSteps': 0, 'progressPct': 0, 'latestEvent': None, 'events': []})
+    event = HindsightIndexEvent.objects.filter(run=run).order_by('-created_at').first()
+    return Response(test_suite_event_payload(run, event))
+
+
 @api_view(['POST'])
 def reset_neveragain(request):
     call_command('seed_realistic_data', clear=True)
@@ -438,6 +897,7 @@ def import_transactions(request):
         seen.add(transaction_id)
 
         if invalid_row:
+            rejected += 1
             reason = 'Duplicate transaction ID' if in_file_duplicate else 'Invalid ID, type, amount, or date outside last 2 years'
             preview.append({'row': index, 'transactionId': transaction_id or f'ROW-{index}', 'transactionType': kind, 'transactionDate': date_text, 'dueDate': due_text, 'amountInr': float(amount), 'status': 'Rejected', 'reason': reason})
         elif transaction_id in [t.transaction_id for t in client.transactions.all()]:

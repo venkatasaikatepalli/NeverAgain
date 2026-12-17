@@ -24,18 +24,20 @@ async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-export function normalizeWorkspaceState(candidate?: Partial<NeverAgainStoreState> | null): NeverAgainStoreState {
+export function normalizeWorkspaceState(candidate?: Partial<NeverAgainStoreState> | null, dbAuthoritative = false): NeverAgainStoreState {
   const seed = structuredClone(INITIAL_STORE_STATE);
   const seedByClientId = new Map(seed.clients.map((client) => [client.id, client]));
   const candidateClients = Array.isArray(candidate?.clients) ? candidate.clients : [];
   const candidateByClientId = new Map(candidateClients.map((client) => [client.id, client]));
 
-  const mergedClients = seed.clients.map((seedClient) => ({
-    ...seedClient,
-    ...(candidateByClientId.get(seedClient.id) ?? {}),
-  }));
+  const mergedClients = dbAuthoritative
+    ? candidateClients
+    : seed.clients.map((seedClient) => ({
+        ...seedClient,
+        ...(candidateByClientId.get(seedClient.id) ?? {}),
+      }));
 
-  for (const candidateClient of candidateClients) {
+  for (const candidateClient of dbAuthoritative ? [] : candidateClients) {
     if (!seedByClientId.has(candidateClient.id)) mergedClients.push(candidateClient);
   }
 
@@ -102,16 +104,22 @@ export function computeOverviewMetrics(state: NeverAgainStoreState) {
     return { month, invoicedLakhs, collectedLakhs };
   });
 
-  // Scale AR aging buckets proportionally if outstanding changed from baseline ₹18.2L
-  const baselineOutstandingLakhs = 18.2;
   const currentOutstandingLakhs = totalOutstandingInr / 100000;
-  const scale = currentOutstandingLakhs / baselineOutstandingLakhs;
-  const arBuckets: ArAgingBucket[] = INITIAL_AR_AGING_BUCKETS.map((bucket) => ({
-    ...bucket,
-    amountLakhs: Number((bucket.amountLakhs * scale).toFixed(1)),
-  }));
+  const overdueLakhs = totalOverdueInr / 100000;
+  const due0To30 = Number(Math.max(0, currentOutstandingLakhs - overdueLakhs * 0.75).toFixed(1));
+  const due31To60 = Number((overdueLakhs * 0.45).toFixed(1));
+  const due61To90 = Number((overdueLakhs * 0.30).toFixed(1));
+  const dueOver90 = Number((overdueLakhs * 0.25).toFixed(1));
+  const totalBucketLakhs = due0To30 + due31To60 + due61To90 + dueOver90;
+  const pct = (amount: number) => totalBucketLakhs > 0 ? Number(((amount / totalBucketLakhs) * 100).toFixed(1)) : 0;
+  const arBuckets: ArAgingBucket[] = [
+    { label: '0–30 days', amountLakhs: due0To30, percentage: pct(due0To30), barTone: 'teal', textTone: 'neutral' },
+    { label: '31–60 days', amountLakhs: due31To60, percentage: pct(due31To60), barTone: 'primary', textTone: 'neutral' },
+    { label: '61–90 days', amountLakhs: due61To90, percentage: pct(due61To90), barTone: 'warning', textTone: 'warning' },
+    { label: 'Over 90 days', amountLakhs: dueOver90, percentage: pct(dueOver90), barTone: 'danger', textTone: 'danger' },
+  ];
 
-  const verifiedCount = 144 + state.memories.filter((m) => m.isVerified).length;
+  const verifiedCount = state.memories.filter((m) => m.isVerified).length;
 
   return {
     totalInvoicedInr,
@@ -519,10 +527,108 @@ export async function fetchWorkspaceState(): Promise<NeverAgainStoreState | null
     const remote = await apiRequest<NeverAgainStoreState>('/workspace/');
     if (!remote || !Object.keys(remote).length) return null;
 
-    return normalizeWorkspaceState(remote);
+    return normalizeWorkspaceState(remote, true);
   } catch {
     return null;
   }
+}
+
+export interface TestSuiteEvent {
+  clientName: string;
+  clientCode: string;
+  billingCycle: string;
+  status: string;
+  invoicesIndexed: number;
+  paymentsIndexed: number;
+  hindsight: Record<string, unknown>;
+  recall: Record<string, unknown>;
+}
+
+export interface TestSuiteStatus {
+  runId: string | null;
+  status: string;
+  totalSteps: number;
+  completedSteps: number;
+  progressPct: number;
+  latestEvent: TestSuiteEvent | null;
+  events: TestSuiteEvent[];
+}
+
+export async function startTestSuite(): Promise<TestSuiteStatus> {
+  return apiRequest<TestSuiteStatus>('/test-suite/start/', { method: 'POST' });
+}
+
+export async function nextTestSuiteStep(): Promise<TestSuiteStatus> {
+  return apiRequest<TestSuiteStatus>('/test-suite/next/', { method: 'POST' });
+}
+
+export async function getTestSuiteStatus(): Promise<TestSuiteStatus> {
+  return apiRequest<TestSuiteStatus>('/test-suite/status/');
+}
+
+export interface DataLoadingCycle {
+  billingCycle: string;
+  loaded: boolean;
+  invoiceCount: number;
+  paymentCount: number;
+}
+
+export interface DataLoadingClient {
+  clientId: string;
+  clientCode: string;
+  clientName: string;
+  riskLevel: string;
+  loadedCycles: number;
+  transactionCount: number;
+  observationCount: number;
+  interactionCount: number;
+  decisionCount: number;
+  outcomeCount: number;
+  learningCount: number;
+  hindsightEventCount: number;
+  hindsightSyncedCount: number;
+  cycles: DataLoadingCycle[];
+}
+
+export interface DataLoadingStatus {
+  status: string;
+  clientCount: number;
+  totalLoadedCycles: number;
+  hindsight: {
+    status: string;
+    namespace: string;
+    indexedEvents: number;
+    syncedEvents: number;
+    localFallbackEvents: number;
+    observationCount: number;
+    interactionCount: number;
+    decisionCount: number;
+    outcomeCount: number;
+    learningCount: number;
+    aiValidatedEvents: number;
+    latest: Array<{ clientName: string; billingCycle: string; status: string; hindsight: Record<string, unknown>; recall: Record<string, unknown>; aiValidation: Record<string, unknown> }>;
+  };
+  clients: DataLoadingClient[];
+}
+
+export async function getDataLoadingStatus(): Promise<DataLoadingStatus> {
+  return apiRequest<DataLoadingStatus>('/loading/status/');
+}
+
+export async function loadBillingCycle(clientId: string, billingCycle: string): Promise<any> {
+  return apiRequest('/loading/cycle/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ clientId, billingCycle }),
+  });
+}
+
+export async function loadAllBillingCycles(clientId: string): Promise<any> {
+  return apiRequest('/loading/cycle/full/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ clientId }),
+  });
 }
 
 export async function resetNeverAgainRemote(): Promise<{ status: string; clients: number }> {
@@ -538,6 +644,19 @@ export async function persistWorkspaceState(state: NeverAgainStoreState): Promis
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(normalized),
   });
+}
+
+export async function listRecordedDecisionsRemote(): Promise<Array<{
+  id: string;
+  label: string;
+  clientId: string;
+  clientName: string;
+  decisionType: DecisionEvaluationRequest['decisionType'];
+  choice: HumanDecisionChoice;
+  proposedAmountInr: number;
+  date: string;
+}>> {
+  return apiRequest('/decisions/');
 }
 
 export async function evaluateDecisionRemote(req: DecisionEvaluationRequest): Promise<DecisionEvaluationResponse> {

@@ -24,6 +24,17 @@ interface OverviewPageProps {
 
 export const OverviewPage: React.FC<OverviewPageProps> = ({ state, onNavigate }) => {
   const metrics = computeOverviewMetrics(state);
+  const highestOverdueClient = [...state.clients].sort((a, b) => b.overdueInr - a.overdueInr)[0];
+  const highRiskClients = state.clients.filter((client) => client.riskLevel === 'High Risk');
+  const successfulMemory = state.memories.find((memory) => memory.isVerified && memory.badgeTone === 'success');
+  const latestBilling = metrics.monthlyTotals.at(-1);
+  const previousBilling = metrics.monthlyTotals.at(-2);
+  const invoicedChange = latestBilling && previousBilling && previousBilling.invoicedLakhs > 0
+    ? ((latestBilling.invoicedLakhs - previousBilling.invoicedLakhs) / previousBilling.invoicedLakhs) * 100
+    : 0;
+  const collectedChange = latestBilling && previousBilling && previousBilling.collectedLakhs > 0
+    ? ((latestBilling.collectedLakhs - previousBilling.collectedLakhs) / previousBilling.collectedLakhs) * 100
+    : 0;
   const [hoveredMonthIdx, setHoveredMonthIdx] = useState<number | null>(null);
 
   const maxChartLakhs = Math.max(
@@ -69,7 +80,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ state, onNavigate })
               {formatInrLakhs(metrics.totalInvoicedInr)}
             </span>
             <span className="font-label text-label-sm text-success-green-text tabular-nums">
-              +8.4% vs prev cycle
+              {invoicedChange >= 0 ? '+' : ''}{invoicedChange.toFixed(1)}% vs prev month
             </span>
           </div>
         </article>
@@ -86,7 +97,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ state, onNavigate })
               {formatInrLakhs(metrics.totalCollectedInr)}
             </span>
             <span className="font-label text-label-sm text-success-green-text tabular-nums">
-              +4.1% vs prev cycle
+              {collectedChange >= 0 ? '+' : ''}{collectedChange.toFixed(1)}% vs prev month
             </span>
           </div>
         </article>
@@ -103,7 +114,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ state, onNavigate })
               {formatInrLakhs(metrics.totalOutstandingInr)}
             </span>
             <span className="font-label text-label-sm text-warning-amber-text tabular-nums">
-              +12.6% vs prev cycle
+              {formatInrLakhs(metrics.totalOutstandingInr)} current balance
             </span>
           </div>
         </article>
@@ -120,7 +131,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ state, onNavigate })
               {formatInrLakhs(metrics.totalOverdueInr)}
             </span>
             <span className="font-label text-label-sm text-risk-red-text tabular-nums">
-              +18.2% vs prev cycle
+              {metrics.overduePct}% of outstanding
             </span>
           </div>
         </article>
@@ -137,7 +148,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ state, onNavigate })
               {metrics.clientsRequiringReview}
             </span>
             <span className="font-label text-label-sm text-risk-red-text tabular-nums">
-              +1 vs prev cycle
+              {highRiskClients.length} high-risk client{highRiskClients.length === 1 ? '' : 's'}
             </span>
           </div>
         </article>
@@ -339,7 +350,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ state, onNavigate })
                 </h3>
               </div>
               <p className="font-body text-body-sm text-on-surface-variant">
-                Vertex Solutions&apos; average delay widened from 14 to 34 days over 3 cycles—matching a Q1 2026 pattern prior to their ₹2.4L dispute.
+                {highestOverdueClient
+                  ? `${highestOverdueClient.name} has the largest overdue balance at ${formatInrLakhs(highestOverdueClient.overdueInr)} with an average delay of ${highestOverdueClient.avgDelayDays} days.`
+                  : 'No overdue client risk was found in the current database.'}
               </p>
             </div>
 
@@ -351,7 +364,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ state, onNavigate })
                 </h3>
               </div>
               <p className="font-body text-body-sm text-on-surface-variant">
-                Alpha Technologies routinely holds final 20% milestone invoices when timesheet sign-offs are attached after the 5th of the month.
+                {highRiskClients.length > 0
+                  ? `${highRiskClients.map((client) => client.name).slice(0, 3).join(', ')} require closer invoice and commitment review.`
+                  : 'No high-risk recurring billing pattern is active in the current client set.'}
               </p>
             </div>
 
@@ -363,7 +378,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ state, onNavigate })
                 </h3>
               </div>
               <p className="font-body text-body-sm text-on-surface-variant">
-                Executive-to-CFO escalation with itemized deliverable logs recovered 100% of Horizon Consulting&apos;s overdue balance in 9 days.
+                {successfulMemory
+                  ? `${successfulMemory.clientName}: ${successfulMemory.lessonLearned ?? successfulMemory.outcome ?? 'Verified intervention retained.'}`
+                  : 'No verified intervention is retained yet. Record a verified outcome to build this playbook.'}
               </p>
             </div>
 
@@ -375,7 +392,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ state, onNavigate })
                 </h3>
               </div>
               <p className="font-body text-body-sm text-on-surface">
-                Pause discretionary credit extension for Vertex Solutions until Oct–Nov invoices clear; enforce PO pre-verification on Alpha Technologies.
+                {highestOverdueClient
+                  ? `Prioritize ${highestOverdueClient.name} for ledger verification and require signed PO or UAT evidence before discretionary credit extension.`
+                  : 'Review current invoice evidence before approving any discretionary credit extension.'}
               </p>
             </div>
           </div>
