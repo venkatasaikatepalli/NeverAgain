@@ -585,3 +585,44 @@ export async function stageCsvRemote(file: File): Promise<{
   form.append('file', file);
   return apiRequest('/imports/csv/', { method: 'POST', body: form });
 }
+
+export interface DbClientAccount {
+  clientId: string;
+  code: string;
+  name: string;
+  industry: string;
+  country: string;
+  creditLimitInr: number;
+  paymentTermsDays: number;
+  riskLevel: 'Low Risk' | 'Medium Risk' | 'High Risk';
+  active: boolean;
+  totalInvoicedInr?: number;
+  totalCollectedInr?: number;
+  outstandingInr?: number;
+  transactionCount?: number;
+}
+
+export async function onboardClientDb(payload: {
+  name: string; code: string; industry: string; country: string;
+  creditLimitInr: number; paymentTermsDays: number;
+  riskLevel: 'Low Risk' | 'Medium Risk' | 'High Risk';
+}): Promise<DbClientAccount> {
+  return apiRequest<DbClientAccount>('/clients/onboard/', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+  });
+}
+
+export async function importTransactionsDb(clientId: string, file: File): Promise<{
+  batchId: string; clientId: string; fileName: string; totalRows: number;
+  acceptedRows: number; rejectedRows: number;
+  preview: Array<{ row: number; transactionId: string; transactionType: string; transactionDate: string; dueDate: string; amountInr: number; status: string; reason: string }>;
+}> {
+  const form = new FormData();
+  form.append('clientId', clientId);
+  form.append('file', file);
+  return apiRequest('/transactions/import/', { method: 'POST', body: form });
+}
+
+export async function listDbClients(): Promise<DbClientAccount[]> {
+  return apiRequest<DbClientAccount[]>('/clients/');
+}

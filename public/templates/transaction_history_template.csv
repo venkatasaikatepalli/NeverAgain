@@ -1,0 +1,5 @@
+transactionId,transactionType,transactionDate,dueDate,amountInr,reference,description
+INV-AURUM-001,Invoice,2025-01-15,2025-02-14,125000,PO-1001,January invoice
+PAY-AURUM-001,Payment,2025-02-10,,125000,UTR-AURUM-1001,January invoice payment
+INV-AURUM-002,Invoice,2026-10-20,2026-11-19,185000,PO-1002,October invoice
+PAY-AURUM-002,Payment,2026-11-15,,170000,UTR-AURUM-1002,Partial October invoice payment

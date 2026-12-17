@@ -403,15 +403,15 @@ export const AppShell: React.FC<AppShellProps> = ({
                 type="button"
                 onClick={() => setProfileMenuOpen((prev) => !prev)}
                 className="w-8 h-8 rounded-full bg-surface-subtle border border-outline-variant flex items-center justify-center text-label-md font-semibold text-on-surface hover:border-intelligence-teal transition-colors cursor-pointer"
-                title="Rajesh Kulkarni — CFO"
+                title="Venkata Sai Katepalli — CFO"
                 aria-label="Workspace profile menu"
               >
-                <span>RK</span>
+                <span>VS</span>
               </button>
               {profileMenuOpen && (
                 <div className="absolute right-0 mt-1.5 w-60 bg-surface rounded-md border border-outline-variant shadow-lg p-3 z-30 flex flex-col gap-2.5">
                   <div>
-                    <p className="font-title text-title-md text-on-surface">Rajesh Kulkarni</p>
+                    <p className="font-title text-title-md text-on-surface">Venkata Sai Katepalli</p>
                     <p className="text-body-sm text-on-surface-variant">
                       Chief Financial Officer · Meridian Tech
                     </p>

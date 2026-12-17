@@ -26,4 +26,7 @@ urlpatterns = [
     path('api/outcomes/record/', views.record_outcome),
     path('api/imports/csv/', views.stage_csv),
     path('api/status/', views.integration_status),
+    path('api/clients/', views.list_clients),
+    path('api/clients/onboard/', views.onboard_client),
+    path('api/transactions/import/', views.import_transactions),
 ]

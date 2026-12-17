@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Compass, Dna, Plus, Scale } from 'lucide-react';
 import { ClientRecord, NeverAgainStoreState, PageRoute } from '../types/neveragain';
 import { formatInrExact, formatInrLakhs } from '../utils/formatters';
+import { DbClientAccount, importTransactionsDb, onboardClientDb } from '../services/neverAgainApi';
 
 interface ClientIntelligencePageProps {
   state: NeverAgainStoreState;
@@ -24,6 +25,18 @@ export const ClientIntelligencePage: React.FC<ClientIntelligencePageProps> = ({
   const [interactionTitle, setInteractionTitle] = useState('');
   const [interactionSummary, setInteractionSummary] = useState('');
   const [showInteractionForm, setShowInteractionForm] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [onboardingPhase, setOnboardingPhase] = useState<1 | 2 | 3>(1);
+  const [dbClient, setDbClient] = useState<DbClientAccount | null>(null);
+  const [onboardingName, setOnboardingName] = useState('Aurum Industries');
+  const [onboardingCode, setOnboardingCode] = useState('CL-AURUM');
+  const [onboardingIndustry, setOnboardingIndustry] = useState('Manufacturing');
+  const [onboardingCountry, setOnboardingCountry] = useState('India');
+  const [creditLimit, setCreditLimit] = useState('2500000');
+  const [paymentTerms, setPaymentTerms] = useState('30');
+  const [onboardingRisk, setOnboardingRisk] = useState<'Low Risk' | 'Medium Risk' | 'High Risk'>('Medium Risk');
+  const [importResult, setImportResult] = useState<any>(null);
+  const [onboardingMessage, setOnboardingMessage] = useState<string | null>(null);
 
   const client: ClientRecord =
     state.clients.find((c) => c.id === selectedClientId) ?? state.clients[0];
@@ -68,6 +81,40 @@ export const ClientIntelligencePage: React.FC<ClientIntelligencePageProps> = ({
     setInteractionTitle('');
     setInteractionSummary('');
     setShowInteractionForm(false);
+  };
+
+  const handleOnboardClient = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setOnboardingMessage(null);
+    try {
+      const created = await onboardClientDb({
+        name: onboardingName,
+        code: onboardingCode,
+        industry: onboardingIndustry,
+        country: onboardingCountry,
+        creditLimitInr: Number(creditLimit) || 0,
+        paymentTermsDays: Number(paymentTerms) || 30,
+        riskLevel: onboardingRisk,
+      });
+      setDbClient(created);
+      setOnboardingPhase(2);
+      setOnboardingMessage(`Phase 1 complete — ${created.name} saved to the database.`);
+    } catch (error) {
+      setOnboardingMessage(error instanceof Error ? error.message : 'Could not create the client.');
+    }
+  };
+
+  const handleTransactionImport = async (file: File) => {
+    if (!dbClient) return;
+    setOnboardingMessage(null);
+    try {
+      const result = await importTransactionsDb(dbClient.clientId, file);
+      setImportResult(result);
+      setOnboardingPhase(3);
+      setOnboardingMessage(`Phase 2 complete — ${result.acceptedRows} transactions saved; ${result.rejectedRows} rejected.`);
+    } catch (error) {
+      setOnboardingMessage(error instanceof Error ? error.message : 'Could not import transactions.');
+    }
   };
 
   const tabs: { key: ClientTabKey; label: string }[] = [
@@ -125,14 +172,24 @@ export const ClientIntelligencePage: React.FC<ClientIntelligencePageProps> = ({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => onNavigate('decision-studio', client.id)}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-primary text-on-primary hover:bg-primary-soft font-label text-label-lg transition-colors duration-150 cursor-pointer whitespace-nowrap"
-        >
-          <Scale className="w-4 h-4 text-intelligence-teal" aria-hidden="true" />
-          <span>Evaluate Decision</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowOnboarding((open) => !open)}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-sm border border-teal-border bg-teal-container text-teal-text hover:bg-surface-subtle font-label text-label-lg transition-colors duration-150 cursor-pointer whitespace-nowrap"
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            <span>Onboard New Client</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('decision-studio', client.id)}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-primary text-on-primary hover:bg-primary-soft font-label text-label-lg transition-colors duration-150 cursor-pointer whitespace-nowrap"
+          >
+            <Scale className="w-4 h-4 text-intelligence-teal" aria-hidden="true" />
+            <span>Evaluate Decision</span>
+          </button>
+        </div>
       </section>
 
       {/* 5 Client KPI Cards */}
@@ -773,6 +830,75 @@ export const ClientIntelligencePage: React.FC<ClientIntelligencePageProps> = ({
           </div>
         )}
       </div>
+
+      {/* Onboarding Workflow Section */}
+      {showOnboarding && (
+        <section className="bg-surface rounded-md border border-teal-border shadow-sm p-5 flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-headline text-headline-sm text-on-surface">Manager Client Onboarding</h2>
+              <p className="font-body text-body-sm text-on-surface-variant">Create the client in the database, then load two years of transaction history.</p>
+            </div>
+            <button type="button" onClick={() => setShowOnboarding(false)} className="px-3 py-1.5 rounded-sm border border-outline-variant text-label-md text-on-surface-variant cursor-pointer">Close</button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {[1, 2, 3].map((phase) => (
+              <div key={phase} className={`p-3 rounded-sm border ${onboardingPhase === phase ? 'bg-teal-container border-teal-border text-teal-text' : onboardingPhase > phase ? 'bg-success-green-container border-success-green text-success-green-text' : 'bg-background border-outline-variant text-on-surface-variant'}`}>
+                <span className="font-label text-label-md">Phase {phase}</span>
+                <p className="font-title text-title-md mt-1">{phase === 1 ? 'Client master' : phase === 2 ? '2-year transactions' : 'Database validation'}</p>
+              </div>
+            ))}
+          </div>
+
+          {onboardingMessage && <div className="px-3 py-2 rounded-sm bg-success-green-container border border-success-green text-success-green-text text-body-sm">{onboardingMessage}</div>}
+
+          {onboardingPhase === 1 && (
+            <form onSubmit={handleOnboardClient} className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+              <input aria-label="Client name" value={onboardingName} onChange={(e) => setOnboardingName(e.target.value)} placeholder="Client name" className="rounded-sm border border-outline-variant bg-background px-3 py-2 text-body-sm" />
+              <input aria-label="Client code" value={onboardingCode} onChange={(e) => setOnboardingCode(e.target.value)} placeholder="Client code" className="rounded-sm border border-outline-variant bg-background px-3 py-2 text-body-sm" />
+              <input aria-label="Industry" value={onboardingIndustry} onChange={(e) => setOnboardingIndustry(e.target.value)} placeholder="Industry" className="rounded-sm border border-outline-variant bg-background px-3 py-2 text-body-sm" />
+              <input aria-label="Country" value={onboardingCountry} onChange={(e) => setOnboardingCountry(e.target.value)} placeholder="Country" className="rounded-sm border border-outline-variant bg-background px-3 py-2 text-body-sm" />
+              <input aria-label="Credit limit INR" value={creditLimit} onChange={(e) => setCreditLimit(e.target.value)} placeholder="Credit limit INR" className="rounded-sm border border-outline-variant bg-background px-3 py-2 text-body-sm" />
+              <input aria-label="Payment terms days" value={paymentTerms} onChange={(e) => setPaymentTerms(e.target.value)} placeholder="Payment terms" className="rounded-sm border border-outline-variant bg-background px-3 py-2 text-body-sm" />
+              <select aria-label="Risk level" value={onboardingRisk} onChange={(e) => setOnboardingRisk(e.target.value as any)} className="rounded-sm border border-outline-variant bg-background px-3 py-2 text-body-sm"><option>Low Risk</option><option>Medium Risk</option><option>High Risk</option></select>
+              <button type="submit" className="rounded-sm bg-primary text-on-primary px-4 py-2 font-label text-label-md cursor-pointer">Create Client in DB</button>
+            </form>
+          )}
+
+          {onboardingPhase === 2 && dbClient && (
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="px-3 py-1.5 rounded-sm bg-success-green-container text-success-green-text text-label-md">{dbClient.code} · {dbClient.name}</span>
+                <a href="/templates/client_onboarding_template.csv" download className="px-3 py-1.5 rounded-sm border border-outline-variant text-label-md text-on-surface">Download client template</a>
+                <a href="/templates/transaction_history_template.csv" download className="px-3 py-1.5 rounded-sm border border-outline-variant text-label-md text-on-surface">Download 2-year transaction template</a>
+              </div>
+              <label className="border-2 border-dashed border-teal-border rounded-md p-5 text-center cursor-pointer bg-background">
+                <span className="block font-title text-title-md text-on-surface">Upload transaction CSV</span>
+                <span className="block text-body-sm text-on-surface-variant mt-1">Only dates within the last 24 months are accepted.</span>
+                <input type="file" accept=".csv" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (file) void handleTransactionImport(file); }} />
+              </label>
+            </div>
+          )}
+
+          {onboardingPhase === 3 && importResult && (
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap gap-2">
+                <span className="px-3 py-1.5 rounded-sm bg-success-green-container text-success-green-text text-label-md">{importResult.acceptedRows} accepted</span>
+                <span className="px-3 py-1.5 rounded-sm bg-risk-red-container text-risk-red-text text-label-md">{importResult.rejectedRows} rejected</span>
+                <span className="px-3 py-1.5 rounded-sm bg-background border border-outline-variant text-label-md">Batch {importResult.batchId}</span>
+              </div>
+              <div className="overflow-x-auto border border-outline-variant rounded-sm">
+                <table className="w-full text-left text-body-sm">
+                  <thead className="bg-background"><tr><th className="p-2">Transaction</th><th className="p-2">Type</th><th className="p-2">Date</th><th className="p-2">Amount</th><th className="p-2">Status</th></tr></thead>
+                  <tbody>{importResult.preview.map((row: any) => <tr key={`${row.row}-${row.transactionId}`} className="border-t border-outline-variant"><td className="p-2 font-mono">{row.transactionId}</td><td className="p-2">{row.transactionType}</td><td className="p-2">{row.transactionDate}</td><td className="p-2">₹{row.amountInr.toLocaleString('en-IN')}</td><td className={`p-2 ${row.status === 'Accepted' ? 'text-success-green-text' : 'text-risk-red-text'}`}>{row.status} · {row.reason}</td></tr>)}</tbody>
+                </table>
+              </div>
+              <button type="button" onClick={() => { setShowOnboarding(false); setOnboardingPhase(1); setDbClient(null); setImportResult(null); }} className="self-start px-4 py-2 rounded-sm bg-primary text-on-primary font-label text-label-md cursor-pointer">Finish Onboarding</button>
+            </div>
+          )}
+        </section>
+      )}
     </>
   );
 };

@@ -3,12 +3,13 @@ import csv
 import io
 from datetime import date
 from decimal import Decimal
+import uuid
 
 from django.conf import settings
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
-from .models import DecisionRecord, OutcomeRecord, WorkspaceSnapshot
+from .models import ClientAccount, DecisionRecord, ImportBatch, OutcomeRecord, Transaction, WorkspaceSnapshot
 from .services import GroqDecisionAdvisor, HindsightClient
 
 
@@ -207,4 +208,141 @@ def integration_status(request):
     return Response({
         'groq': {'status': 'configured' if groq_ready else 'missing-key', 'model': getattr(settings, 'GROQ_MODEL', '')},
         'hindsight': {'status': 'configured' if hindsight_ready else 'missing-key', 'namespace': getattr(settings, 'HINDSIGHT_NAMESPACE', '')},
+    })
+
+
+@api_view(['GET'])
+def list_clients(request):
+    data = []
+    for client in ClientAccount.objects.order_by('-created_at'):
+        transactions = client.transactions.order_by('-transaction_date')
+        invoices = transactions.filter(transaction_type='Invoice')
+        payments = transactions.filter(transaction_type='Payment')
+        invoiced = sum((row.amount_inr for row in invoices), Decimal('0'))
+        collected = sum((row.amount_inr for row in payments), Decimal('0'))
+        outstanding = sum((row.amount_inr for row in invoices), Decimal('0')) - collected
+        data.append({
+            'clientId': client.client_id,
+            'code': client.code,
+            'name': client.name,
+            'industry': client.industry,
+            'country': client.country,
+            'creditLimitInr': float(client.credit_limit_inr),
+            'paymentTermsDays': client.payment_terms_days,
+            'riskLevel': client.risk_level,
+            'active': client.active,
+            'totalInvoicedInr': float(invoiced),
+            'totalCollectedInr': float(collected),
+            'outstandingInr': max(0.0, float(outstanding)),
+            'transactionCount': transactions.count(),
+        })
+    return Response(data)
+
+
+@api_view(['POST'])
+def onboard_client(request):
+    payload = request.data
+    name = str(payload.get('name', '')).strip()
+    code = str(payload.get('code', '')).strip().upper()
+    if not name:
+        return Response({'detail': 'Client name is required.'}, status=400)
+    if not code:
+        code = f"CL-{uuid.uuid4().hex[:6].upper()}"
+    if ClientAccount.objects.filter(code=code).exists():
+        return Response({'detail': 'Client code already exists.'}, status=409)
+
+    client = ClientAccount.objects.create(
+        client_id=f"client-{uuid.uuid4().hex[:12]}", code=code, name=name,
+        industry=str(payload.get('industry', '')).strip(), country=str(payload.get('country', 'India')).strip() or 'India',
+        credit_limit_inr=Decimal(str(payload.get('creditLimitInr') or 0)),
+        payment_terms_days=max(0, int(payload.get('paymentTermsDays') or 30)),
+        risk_level=str(payload.get('riskLevel') or 'Low Risk'),
+    )
+    return Response({
+        'clientId': client.client_id, 'code': client.code, 'name': client.name,
+        'industry': client.industry, 'country': client.country,
+        'creditLimitInr': float(client.credit_limit_inr), 'paymentTermsDays': client.payment_terms_days,
+        'riskLevel': client.risk_level, 'active': True, 'transactionCount': 0,
+    }, status=201)
+
+
+@api_view(['POST'])
+def import_transactions(request):
+    client_id = str(request.data.get('clientId', '')).strip()
+    try:
+        client = ClientAccount.objects.get(client_id=client_id)
+    except ClientAccount.DoesNotExist:
+        return Response({'detail': 'Client was not found.'}, status=404)
+
+    file = request.FILES.get('file')
+    if not file:
+        return Response({'detail': 'Transaction CSV is required.'}, status=400)
+
+    reader = csv.DictReader(io.StringIO(file.read().decode('utf-8-sig')))
+    required = {'transactionId', 'transactionType', 'transactionDate', 'amountInr'}
+    if not reader.fieldnames or not required.issubset(set(reader.fieldnames)):
+        return Response({'detail': 'CSV must include transactionId, transactionType, transactionDate and amountInr.'}, status=400)
+
+    today = date.today()
+    oldest_allowed = date(today.year - 2, today.month, today.day)
+    preview = []
+    accepted = rejected = duplicate = invalid = 0
+    seen = set()
+
+    for index, row in enumerate(reader, start=1):
+        transaction_id = str(row.get('transactionId', '')).strip()
+        kind = str(row.get('transactionType', '')).strip().title()
+        date_text = str(row.get('transactionDate', '')).strip()
+        due_text = str(row.get('dueDate', '')).strip()
+        try:
+            amount = Decimal(str(row.get('amountInr', '0')).replace(',', '').replace('₹', '').strip())
+        except Exception:
+            amount = Decimal('0')
+
+        try:
+            transaction_date = date.fromisoformat(date_text)
+            date_valid = oldest_allowed <= transaction_date <= today
+        except Exception:
+            transaction_date = None
+            date_valid = False
+        due_date_value = None
+        if due_text:
+            try:
+                due_date_value = date.fromisoformat(due_text)
+            except Exception:
+                pass
+
+        valid_kind = kind in ('Invoice', 'Payment', 'Credit', 'Adjustment')
+        in_file_duplicate = bool(transaction_id and transaction_id in seen)
+        invalid_row = not transaction_id or not valid_kind or not date_valid or amount <= 0 or in_file_duplicate
+        seen.add(transaction_id)
+
+        if invalid_row:
+            reason = 'Duplicate transaction ID' if in_file_duplicate else 'Invalid ID, type, amount, or date outside last 2 years'
+            preview.append({'row': index, 'transactionId': transaction_id or f'ROW-{index}', 'transactionType': kind, 'transactionDate': date_text, 'dueDate': due_text, 'amountInr': float(amount), 'status': 'Rejected', 'reason': reason})
+        elif transaction_id in [t.transaction_id for t in client.transactions.all()]:
+            duplicate += 1
+            rejected += 1
+            preview.append({'row': index, 'transactionId': transaction_id, 'transactionType': kind, 'transactionDate': date_text, 'dueDate': due_text, 'amountInr': float(amount), 'status': 'Rejected', 'reason': 'Duplicate transaction ID'})
+        else:
+            accepted += 1
+            Transaction.objects.create(
+                transaction_id=transaction_id, client=client, transaction_type=kind,
+                transaction_date=transaction_date, due_date=due_date_value,
+                amount_inr=amount, reference=str(row.get('reference', '')).strip(),
+                description=str(row.get('description', '')).strip(),
+            )
+            preview.append({'row': index, 'transactionId': transaction_id, 'transactionType': kind, 'transactionDate': date_text, 'dueDate': due_text, 'amountInr': float(amount), 'status': 'Accepted', 'reason': 'Saved to database'})
+
+    batch = ImportBatch.objects.create(
+        batch_id=f"IMP-{uuid.uuid4().hex[:10].upper()}", client=client,
+        file_name=file.name, total_rows=accepted + rejected,
+        accepted_rows=accepted, rejected_rows=rejected,
+        status='Completed' if rejected == 0 else 'Completed With Rejections',
+    )
+    return Response({
+        'batchId': batch.batch_id, 'clientId': client.client_id,
+        'fileName': file.name, 'totalRows': accepted + rejected,
+        'acceptedRows': accepted, 'rejectedRows': rejected,
+        'preview': preview[:50],
     })
