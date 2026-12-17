@@ -1,0 +1,6 @@
+{
+  "name": "NeverAgain — Decision Intelligence",
+  "description": "Executive revenue intelligence, client DNA risk profiling, Hindsight organizational memory, and financial decision governance platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

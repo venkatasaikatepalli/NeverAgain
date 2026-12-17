@@ -1,0 +1,1 @@
+Build this screens and create data schemas to call the APIs, use mock data from static files and reflect the changes You can hotlink images from the html

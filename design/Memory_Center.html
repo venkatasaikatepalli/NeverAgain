@@ -1,0 +1,421 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Memory Center — NeverAgain</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="beadbb3cb1329856===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0F172A',
+        'on-primary': '#FFFFFF',
+        'primary-soft': '#1E293B',
+        'intelligence-teal': '#0D9488',
+        'teal-text': '#006A61',
+        'teal-container': '#F0FDFA',
+        'teal-border': '#99F6E4',
+        'background': '#F8FAFC',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F1F5F9',
+        'on-surface': '#0F172A',
+        'on-surface-variant': '#64748B',
+        'outline': '#CBD5E1',
+        'outline-variant': '#E2E8F0',
+        'risk-red': '#DC2626',
+        'risk-red-container': '#FEF2F2',
+        'risk-red-text': '#991B1B',
+        'warning-amber': '#D97706',
+        'warning-amber-container': '#FFFBEB',
+        'warning-amber-text': '#92400E',
+        'success-green': '#16A34A',
+        'success-green-container': '#F0FDF4',
+        'success-green-text': '#166534',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '8px',
+        'lg': '10px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'section': '24px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'headline-sm': ['16px', { lineHeight: '24px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '-0.005em', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0em', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0em', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.01em', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.03em', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0em', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'panel-enter': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'panel-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'panel-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body antialiased">
+  <div class="min-h-screen flex">
+    <!-- Fixed Left Navigation Sidebar -->
+    <aside id="app-sidebar" class="w-60 shrink-0 bg-surface border-r border-outline-variant flex flex-col justify-between min-h-screen hidden lg:flex">
+      <div>
+        <div class="h-14 px-4 flex items-center gap-2.5 border-b border-outline-variant">
+          <div class="w-8 h-8 rounded-sm bg-primary text-on-primary flex items-center justify-center shrink-0">
+            <i data-lucide="shield-check" class="w-4 h-4 text-intelligence-teal" aria-hidden="true"></i>
+          </div>
+          <div class="min-w-0">
+            <div data-design-text-token="title-md" class="font-title text-title-md text-on-surface leading-tight">NeverAgain</div>
+            <div data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant truncate">Decision Intelligence</div>
+          </div>
+        </div>
+
+        <nav aria-label="Primary navigation" class="p-3 flex flex-col gap-1">
+          <a href="../overview-revenue-intelligence/OverviewRevenueIntelligence.html" class="flex items-center gap-2.5 px-3 py-2 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-background font-label text-label-lg transition-colors duration-state-change">
+            <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg">Overview</span>
+          </a>
+          <a href="../data-center/DataCenter.html" class="flex items-center gap-2.5 px-3 py-2 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-background font-label text-label-lg transition-colors duration-state-change">
+            <i data-lucide="database" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg">Data Center</span>
+          </a>
+          <a href="../client-intelligence/ClientIntelligence.html" class="flex items-center gap-2.5 px-3 py-2 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-background font-label text-label-lg transition-colors duration-state-change">
+            <i data-lucide="building-2" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg">Client Intelligence</span>
+          </a>
+          <a href="../decision-studio/DecisionStudio.html" class="flex items-center gap-2.5 px-3 py-2 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-background font-label text-label-lg transition-colors duration-state-change">
+            <i data-lucide="scale" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg">Decision Studio</span>
+          </a>
+          <a href="../memory-center/MemoryCenter.html" aria-current="page" class="flex items-center gap-2.5 px-3 py-2 rounded-sm bg-primary text-on-primary font-label text-label-lg transition-colors duration-state-change">
+            <i data-lucide="brain" class="w-4 h-4 text-intelligence-teal shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg">Memory Center</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-3 border-t border-outline-variant flex flex-col gap-3">
+        <div class="px-3 py-2.5 rounded-sm bg-teal-container border border-teal-border">
+          <div class="flex items-center gap-2 mb-0.5">
+            <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="Hindsight Connected" class="inline-block w-2 h-2 rounded-full bg-success-green shrink-0"></span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-teal-text">Hindsight Connected</span>
+          </div>
+          <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">148 verified experiences</p>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 px-2 py-1">
+          <div class="min-w-0">
+            <p data-design-text-token="label-md" class="font-label text-label-md text-on-surface truncate">Meridian Tech Services</p>
+            <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant truncate">Enterprise Workspace</p>
+          </div>
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Workspace settings" class="inline-flex items-center justify-center w-8 h-8 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-background transition-colors duration-state-change shrink-0">
+            <i data-lucide="settings" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Shell -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <header class="h-14 bg-surface border-b border-outline-variant px-4 lg:px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
+        <div class="flex items-center gap-3 min-w-0">
+          <button id="mobile-menu-btn" type="button" aria-label="Toggle navigation" class="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-sm border border-outline-variant text-on-surface-variant hover:text-on-surface">
+            <i data-lucide="menu" class="w-4 h-4"></i>
+          </button>
+          <div class="min-w-0">
+            <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-label-sm text-on-surface-variant">
+              <span data-design-text-token="label-sm">NeverAgain</span>
+              <i data-lucide="chevron-right" class="w-3 h-3" aria-hidden="true"></i>
+              <span data-design-text-token="label-sm" class="text-on-surface">Memory Center</span>
+            </nav>
+            <h1 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface truncate">Memory Center — Organizational Learning &amp; Outcomes</h1>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5 shrink-0">
+          <div class="relative hidden md:block">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-on-surface-variant absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true"></i>
+            <input type="search" placeholder="Search clients, invoices..." aria-label="Global search" class="w-52 pl-8 pr-3 py-1.5 rounded-sm border border-outline-variant bg-background text-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-intelligence-teal focus:ring-1 focus:ring-intelligence-teal">
+          </div>
+
+          <div class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm border border-outline-variant bg-surface text-label-md text-on-surface">
+            <i data-lucide="calendar" class="w-3.5 h-3.5 text-on-surface-variant" aria-hidden="true"></i>
+            <span data-design-text-token="label-md" class="tabular-nums">Q3 FY26 (Oct–Dec)</span>
+          </div>
+
+          <a href="../data-center/DataCenter.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-sm bg-primary text-on-primary hover:bg-primary-soft transition-colors duration-state-change">
+            <i data-lucide="upload" class="w-3.5 h-3.5" aria-hidden="true"></i>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Upload Data</span>
+          </a>
+
+          <div class="w-8 h-8 rounded-full bg-surface-subtle border border-outline-variant flex items-center justify-center text-label-md font-semibold text-on-surface" title="Rajesh Kulkarni — CFO">
+            <span data-design-text-token="label-md">RK</span>
+          </div>
+        </div>
+      </header>
+
+      <main class="flex-1 p-4 lg:p-6 max-w-[1440px] w-full mx-auto flex flex-col gap-5">
+        <!-- 4 Memory KPI Cards -->
+        <section aria-label="Memory KPIs" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">
+          <article class="bg-surface rounded-md border border-outline-variant p-4 shadow-sm">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Experiences retained</span>
+            <p data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface tabular-nums mt-1">148</p>
+          </article>
+          <article class="bg-surface rounded-md border border-outline-variant p-4 shadow-sm">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Experiences recalled</span>
+            <p data-design-text-token="headline-lg" class="font-headline text-headline-lg text-teal-text tabular-nums mt-1">412</p>
+          </article>
+          <article class="bg-surface rounded-md border border-outline-variant p-4 shadow-sm">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Verified outcomes</span>
+            <p data-design-text-token="headline-lg" class="font-headline text-headline-lg text-success-green-text tabular-nums mt-1">119</p>
+          </article>
+          <article class="bg-surface rounded-md border border-outline-variant p-4 shadow-sm">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Lessons learned</span>
+            <p data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface tabular-nums mt-1">64</p>
+          </article>
+        </section>
+
+        <!-- Main Split: Timeline (7 cols) + Add Outcome & Learning Comparison (5 cols) -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          <!-- LEFT: Memory Timeline & Filters (7 cols) -->
+          <section class="xl:col-span-7 bg-surface rounded-md border border-outline-variant p-5 shadow-sm flex flex-col gap-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-outline-variant">
+              <div>
+                <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">Hindsight Memory Timeline</h2>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Verified outcomes are weighted in Decision Studio; unverified observations are flagged.</p>
+              </div>
+            </div>
+
+            <!-- Filter Pills -->
+            <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter memory experiences">
+              <button type="button" data-filter="all" class="mem-filter px-2.5 py-1 rounded-sm bg-primary text-on-primary font-label text-label-md cursor-pointer">All</button>
+              <button type="button" data-filter="successful" class="mem-filter px-2.5 py-1 rounded-sm bg-background border border-outline-variant text-on-surface-variant hover:text-on-surface font-label text-label-md cursor-pointer">Successful interventions</button>
+              <button type="button" data-filter="failed" class="mem-filter px-2.5 py-1 rounded-sm bg-background border border-outline-variant text-on-surface-variant hover:text-on-surface font-label text-label-md cursor-pointer">Failed interventions</button>
+              <button type="button" data-filter="client" class="mem-filter px-2.5 py-1 rounded-sm bg-background border border-outline-variant text-on-surface-variant hover:text-on-surface font-label text-label-md cursor-pointer">Client-specific</button>
+              <button type="button" data-filter="org" class="mem-filter px-2.5 py-1 rounded-sm bg-background border border-outline-variant text-on-surface-variant hover:text-on-surface font-label text-label-md cursor-pointer">Organization-wide</button>
+              <button type="button" data-filter="corrected" class="mem-filter px-2.5 py-1 rounded-sm bg-background border border-outline-variant text-on-surface-variant hover:text-on-surface font-label text-label-md cursor-pointer">Corrected</button>
+            </div>
+
+            <!-- Timeline Entries -->
+            <div class="flex flex-col gap-3.5">
+              <!-- Entry 1: Verified Success -->
+              <article data-category="successful client" class="mem-card p-4 rounded-sm bg-background border border-outline-variant flex flex-col gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="font-mono text-mono-sm text-teal-text font-medium">EXP-2026-148</span>
+                    <span class="text-label-md font-semibold text-on-surface">Horizon Consulting</span>
+                    <span class="text-label-sm text-on-surface-variant tabular-nums">14 Dec 2026</span>
+                  </div>
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-sm bg-success-green-container text-success-green-text font-label text-label-sm">Verified Outcome</span>
+                </div>
+                <p class="text-body-sm text-on-surface"><strong>Situation:</strong> ₹2.1L invoice overdue 29 days with silent AP inbox. <strong>Decision:</strong> CFO-to-CFO escalation with itemized deliverable log.</p>
+                <p class="text-body-sm text-success-green-text"><strong>Outcome:</strong> 100% recovered (₹2,10,000) in 9 days via RTGS.</p>
+                <p class="text-body-sm text-on-surface-variant"><strong>Lesson learned:</strong> Executive-level deliverable packs bypass AP bottlenecks faster than automated reminders.</p>
+              </article>
+
+              <!-- Entry 2: Verified Failure / Corrected -->
+              <article data-category="failed corrected client" class="mem-card p-4 rounded-sm bg-background border border-outline-variant flex flex-col gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="font-mono text-mono-sm text-teal-text font-medium">EXP-2026-082</span>
+                    <span class="text-label-md font-semibold text-on-surface">Vertex Solutions</span>
+                    <span class="text-label-sm text-on-surface-variant tabular-nums">29 Oct 2026</span>
+                  </div>
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-sm bg-risk-red-container text-risk-red-text font-label text-label-sm">Verified • Corrected</span>
+                </div>
+                <p class="text-body-sm text-on-surface"><strong>Situation:</strong> Approved credit extension on verbal promise from delivery manager. <strong>Decision:</strong> Extended 30-day credit without signed PO.</p>
+                <p class="text-body-sm text-risk-red-text"><strong>Outcome:</strong> Delayed 45 additional days; ₹1.35L remains overdue.</p>
+                <p class="text-body-sm text-on-surface-variant"><strong>Lesson learned:</strong> Never extend credit on verbal commitments when prior cycle delay exceeds 20 days.</p>
+              </article>
+
+              <!-- Entry 3: Unverified Observation -->
+              <article data-category="org" class="mem-card p-4 rounded-sm bg-warning-amber-container border border-warning-amber flex flex-col gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="font-mono text-mono-sm text-warning-amber-text font-medium">OBS-2026-039</span>
+                    <span class="text-label-md font-semibold text-on-surface">Alpha Technologies</span>
+                    <span class="text-label-sm text-on-surface-variant tabular-nums">02 Dec 2026</span>
+                  </div>
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-sm bg-surface text-warning-amber-text border border-warning-amber font-label text-label-sm">Unverified Observation</span>
+                </div>
+                <p class="text-body-sm text-on-surface"><strong>Situation:</strong> Timesheet sign-off submitted on 8th of month instead of 3rd. <strong>Observation:</strong> Potential 20% milestone holdback risk.</p>
+                <p class="text-body-sm text-on-surface-variant"><strong>Status:</strong> Pending Q3 settlement verification before promotion to verified memory.</p>
+              </article>
+            </div>
+          </section>
+
+          <!-- RIGHT: Add Outcome + Learning Comparison (5 cols) -->
+          <div class="xl:col-span-5 flex flex-col gap-5">
+            <!-- Add Outcome Panel -->
+            <section class="bg-surface rounded-md border border-outline-variant p-5 shadow-sm flex flex-col gap-3.5">
+              <div class="pb-2.5 border-b border-outline-variant">
+                <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">Add Outcome</h2>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Close the feedback loop so future recommendations learn from reality.</p>
+              </div>
+
+              <form id="outcome-form" class="flex flex-col gap-3">
+                <div>
+                  <label for="out-decision" class="block font-label text-label-md text-on-surface mb-1">Related decision</label>
+                  <select id="out-decision" class="w-full rounded-sm border border-outline-variant bg-surface text-body-sm text-on-surface focus:border-intelligence-teal focus:ring-intelligence-teal">
+                    <option>DEC-2026-094 — Vertex Solutions (Extend credit)</option>
+                    <option>DEC-2026-091 — Alpha Technologies (PO enforcement)</option>
+                    <option>DEC-2026-088 — Nova Systems (Milestone reminder)</option>
+                  </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label for="out-status" class="block font-label text-label-md text-on-surface mb-1">Actual outcome</label>
+                    <select id="out-status" class="w-full rounded-sm border border-outline-variant bg-surface text-body-sm text-on-surface focus:border-intelligence-teal focus:ring-intelligence-teal">
+                      <option>Recovered in full</option>
+                      <option>Partial recovery</option>
+                      <option>Dispute escalated</option>
+                      <option>Written off / Delayed</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="out-amount" class="block font-label text-label-md text-on-surface mb-1">Amount recovered (INR)</label>
+                    <input id="out-amount" type="text" value="₹2,10,000" class="w-full rounded-sm border border-outline-variant bg-surface text-body-sm text-on-surface tabular-nums focus:border-intelligence-teal focus:ring-intelligence-teal">
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label for="out-impact" class="block font-label text-label-md text-on-surface mb-1">Financial impact</label>
+                    <input id="out-impact" type="text" value="+₹2.1L cashflow" class="w-full rounded-sm border border-outline-variant bg-surface text-body-sm text-on-surface focus:border-intelligence-teal focus:ring-intelligence-teal">
+                  </div>
+                  <div>
+                    <label for="out-verify" class="block font-label text-label-md text-on-surface mb-1">Verification status</label>
+                    <select id="out-verify" class="w-full rounded-sm border border-outline-variant bg-surface text-body-sm text-on-surface focus:border-intelligence-teal focus:ring-intelligence-teal">
+                      <option>Verified (Bank / Ledger)</option>
+                      <option>Unverified Observation</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label for="out-desc" class="block font-label text-label-md text-on-surface mb-1">Outcome description</label>
+                  <textarea id="out-desc" rows="2" class="w-full rounded-sm border border-outline-variant bg-surface text-body-sm text-on-surface focus:border-intelligence-teal focus:ring-intelligence-teal">Client settled overdue balance within 9 days after receiving signed UAT pack.</textarea>
+                </div>
+
+                <div>
+                  <label for="out-evidence" class="block font-label text-label-md text-on-surface mb-1">Supporting evidence</label>
+                  <input id="out-evidence" type="text" value="UTR-HDFC-9948210 • Signed_UAT_Nov26.pdf" class="w-full rounded-sm border border-outline-variant bg-surface font-mono text-mono-sm text-on-surface focus:border-intelligence-teal focus:ring-intelligence-teal">
+                </div>
+
+                <button id="save-outcome-btn" type="button" class="mt-1 w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-sm bg-primary text-on-primary hover:bg-primary-soft font-label text-label-lg transition-colors duration-state-change cursor-pointer">
+                  <i data-lucide="save" class="w-4 h-4 text-intelligence-teal" aria-hidden="true"></i>
+                  <span data-design-text-token="label-lg">Record Verified Outcome</span>
+                </button>
+
+                <div id="outcome-toast" hidden class="px-3 py-2 rounded-sm bg-success-green-container border border-success-green text-success-green-text text-body-sm font-medium">
+                  Outcome saved and promoted to Hindsight Memory.
+                </div>
+              </form>
+            </section>
+
+            <!-- Learning Comparison Section -->
+            <section class="bg-surface rounded-md border border-outline-variant p-5 shadow-sm flex flex-col gap-3">
+              <div class="flex items-center gap-2">
+                <i data-lucide="trending-up" class="w-4 h-4 text-intelligence-teal" aria-hidden="true"></i>
+                <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Learning Comparison — How recommendations evolved</h2>
+              </div>
+
+              <div class="p-3 rounded-sm bg-background border border-outline-variant">
+                <span class="font-label text-label-sm text-on-surface-variant uppercase">Before EXP-2026-082 (Oct 2026)</span>
+                <p class="text-body-sm text-on-surface mt-1">Agent recommended <strong>Standard Credit Approval</strong> whenever a client&#39;s historical collection rate exceeded 80%.</p>
+              </div>
+
+              <div class="p-3 rounded-sm bg-teal-container border border-teal-border">
+                <span class="font-label text-label-sm text-teal-text uppercase">After EXP-2026-082 &amp; EXP-2026-091 (Dec 2026)</span>
+                <p class="text-body-sm text-on-surface mt-1">Agent now requires <strong>50% milestone advance + signed UAT</strong> whenever payment delay widens &gt;10 days, preventing repeat ₹3.5L exposure.</p>
+              </div>
+            </section>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+      const btn = document.getElementById('mobile-menu-btn');
+      const sidebar = document.getElementById('app-sidebar');
+      if (btn && sidebar) {
+        btn.addEventListener('click', () => {
+          sidebar.classList.toggle('hidden');
+          sidebar.classList.toggle('fixed');
+          sidebar.classList.toggle('inset-y-0');
+          sidebar.classList.toggle('left-0');
+          sidebar.classList.toggle('z-30');
+        });
+      }
+
+      const filters = document.querySelectorAll('.mem-filter');
+      const cards = document.querySelectorAll('.mem-card');
+      filters.forEach(f => {
+        f.addEventListener('click', () => {
+          filters.forEach(x => {
+            x.classList.remove('bg-primary', 'text-on-primary');
+            x.classList.add('bg-background', 'border', 'border-outline-variant', 'text-on-surface-variant');
+          });
+          f.classList.add('bg-primary', 'text-on-primary');
+          f.classList.remove('bg-background', 'border', 'border-outline-variant', 'text-on-surface-variant');
+          const cat = f.dataset.filter;
+          cards.forEach(c => {
+            c.hidden = cat !== 'all' && !c.dataset.category.includes(cat);
+          });
+        });
+      });
+
+      const saveBtn = document.getElementById('save-outcome-btn');
+      const outToast = document.getElementById('outcome-toast');
+      if (saveBtn && outToast) {
+        saveBtn.addEventListener('click', () => {
+          outToast.hidden = false;
+        });
+      }
+    });
+  </script>
+
+
+</body></html>

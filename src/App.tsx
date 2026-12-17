@@ -1,0 +1,228 @@
+import { useState } from 'react';
+import { AppShell } from './components/AppShell';
+import { ClientIntelligencePage } from './pages/ClientIntelligencePage';
+import { DataCenterPage } from './pages/DataCenterPage';
+import { DecisionStudioPage } from './pages/DecisionStudioPage';
+import { MemoryCenterPage } from './pages/MemoryCenterPage';
+import { OverviewPage } from './pages/OverviewPage';
+import { SettingsPage } from './pages/SettingsPage';
+import {
+  computeOverviewMetrics,
+  loadWorkspaceState,
+  recordHumanDecisionInState,
+  recordOutcomeInState,
+  resetWorkspaceState,
+  saveSettingsInState,
+  saveWorkspaceState,
+} from './services/neverAgainApi';
+import {
+  DecisionType,
+  HindsightConfiguration,
+  HumanDecisionChoice,
+  NeverAgainStoreState,
+  PageRoute,
+  UploadedPreviewRow,
+} from './types/neveragain';
+
+export default function App() {
+  const [state, setState] = useState<NeverAgainStoreState>(() => loadWorkspaceState());
+  const [activeRoute, setActiveRoute] = useState<PageRoute>('overview');
+  const [selectedClientId, setSelectedClientId] = useState<string>('vertex-solutions');
+
+  const selectedClient =
+    state.clients.find((c) => c.id === selectedClientId) ?? state.clients[0];
+
+  const metrics = computeOverviewMetrics(state);
+
+  const handleNavigate = (route: PageRoute, clientId?: string) => {
+    if (clientId) {
+      setSelectedClientId(clientId);
+    }
+    setActiveRoute(route);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handlePeriodChange = (period: NeverAgainStoreState['selectedPeriod']) => {
+    const nextState: NeverAgainStoreState = { ...state, selectedPeriod: period };
+    setState(nextState);
+    saveWorkspaceState(nextState);
+  };
+
+  const handleResetDemoData = () => {
+    const fresh = resetWorkspaceState();
+    setState(fresh);
+    setSelectedClientId('vertex-solutions');
+  };
+
+  const handleStageDataset = (payload: {
+    fileName: string;
+    totalRows: number;
+    acceptedCount: number;
+    rejectedCount: number;
+    duplicateIdsCount: number;
+    invalidDatesCount: number;
+    missingValuesCount: number;
+    previewRows: UploadedPreviewRow[];
+  }) => {
+    const nextState: NeverAgainStoreState = {
+      ...state,
+      stagedFileName: payload.fileName,
+      stagedRowCount: payload.totalRows,
+      acceptedCount: payload.acceptedCount,
+      rejectedCount: payload.rejectedCount,
+      duplicateIdsCount: payload.duplicateIdsCount,
+      invalidDatesCount: payload.invalidDatesCount,
+      missingValuesCount: payload.missingValuesCount,
+      uploadedPreviewRows: payload.previewRows,
+    };
+    setState(nextState);
+    saveWorkspaceState(nextState);
+  };
+
+  const handleImportAndAnalyze = () => {
+    const newImport = {
+      id: `imp-${Date.now()}`,
+      fileName: state.stagedFileName,
+      importDate: '16 Dec 2026, 22:50 IST',
+      recordCount: state.acceptedCount,
+      statusLabel: 'Completed & Indexed',
+      statusTone: 'success' as const,
+    };
+
+    const nextState: NeverAgainStoreState = {
+      ...state,
+      previousImports: [newImport, ...state.previousImports],
+      experiencesRecalledCount: state.experiencesRecalledCount + 6,
+    };
+    setState(nextState);
+    saveWorkspaceState(nextState);
+  };
+
+  const handleAddInteraction = (clientId: string, title: string, summary: string) => {
+    const nextClients = state.clients.map((c) => {
+      if (c.id !== clientId) return c;
+      return {
+        ...c,
+        interactions: [
+          {
+            id: `int-${Date.now()}`,
+            title,
+            summary,
+            date: '16 Dec 2026',
+          },
+          ...c.interactions,
+        ],
+      };
+    });
+    const nextState: NeverAgainStoreState = { ...state, clients: nextClients };
+    setState(nextState);
+    saveWorkspaceState(nextState);
+  };
+
+  const handleRecordHumanDecision = (params: {
+    clientId: string;
+    decisionType: DecisionType;
+    proposedAmountInr: number;
+    choice: HumanDecisionChoice;
+  }) => {
+    const { nextState, decisionId } = recordHumanDecisionInState(state, params);
+    setState(nextState);
+    return decisionId;
+  };
+
+  const handleRecordOutcome = (params: {
+    relatedDecisionLabel: string;
+    actualOutcome: string;
+    amountRecoveredInr: number;
+    financialImpact: string;
+    verificationStatus: string;
+    outcomeDescription: string;
+    supportingEvidence: string;
+  }) => {
+    const { nextState, memoryId } = recordOutcomeInState(state, params);
+    setState(nextState);
+    return memoryId;
+  };
+
+  const handleSaveSettings = (newSettings: HindsightConfiguration) => {
+    const nextState = saveSettingsInState(state, newSettings);
+    setState(nextState);
+  };
+
+  const routeMeta: Record<PageRoute, { breadcrumb: string; title: string }> = {
+    overview: {
+      breadcrumb: 'Overview',
+      title: 'Overview — Revenue Intelligence',
+    },
+    'data-center': {
+      breadcrumb: 'Data Center',
+      title: 'Data Center — Ingestion & Validation',
+    },
+    'client-intelligence': {
+      breadcrumb: 'Client Intelligence',
+      title: `Client Intelligence — ${selectedClient.name}`,
+    },
+    'decision-studio': {
+      breadcrumb: 'Decision Studio',
+      title: 'Decision Studio — Financial Exposure & Memory Assessment',
+    },
+    'memory-center': {
+      breadcrumb: 'Memory Center',
+      title: 'Memory Center — Organizational Learning & Outcomes',
+    },
+    settings: {
+      breadcrumb: 'Settings',
+      title: 'Settings & Hindsight Configuration',
+    },
+  };
+
+  const currentMeta = routeMeta[activeRoute];
+
+  return (
+    <AppShell
+      activeRoute={activeRoute}
+      breadcrumbLabel={currentMeta.breadcrumb}
+      pageTitle={currentMeta.title}
+      state={state}
+      verifiedExperiencesCount={metrics.verifiedExperiencesCount}
+      onNavigate={handleNavigate}
+      onPeriodChange={handlePeriodChange}
+      onResetDemoData={handleResetDemoData}
+    >
+      {activeRoute === 'overview' && (
+        <OverviewPage state={state} onNavigate={handleNavigate} />
+      )}
+      {activeRoute === 'data-center' && (
+        <DataCenterPage
+          state={state}
+          onStageDataset={handleStageDataset}
+          onImportAndAnalyze={handleImportAndAnalyze}
+          onNavigate={handleNavigate}
+        />
+      )}
+      {activeRoute === 'client-intelligence' && (
+        <ClientIntelligencePage
+          state={state}
+          selectedClientId={selectedClientId}
+          onSelectClient={setSelectedClientId}
+          onNavigate={handleNavigate}
+          onAddInteraction={handleAddInteraction}
+        />
+      )}
+      {activeRoute === 'decision-studio' && (
+        <DecisionStudioPage
+          state={state}
+          initialClientId={selectedClientId}
+          onRecordHumanDecision={handleRecordHumanDecision}
+          onNavigate={handleNavigate}
+        />
+      )}
+      {activeRoute === 'memory-center' && (
+        <MemoryCenterPage state={state} onRecordOutcome={handleRecordOutcome} />
+      )}
+      {activeRoute === 'settings' && (
+        <SettingsPage settings={state.settings} onSaveSettings={handleSaveSettings} />
+      )}
+    </AppShell>
+  );
+}

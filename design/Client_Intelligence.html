@@ -1,0 +1,615 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Client Intelligence — NeverAgain</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="beadbb3cb1329856===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0F172A',
+        'on-primary': '#FFFFFF',
+        'primary-soft': '#1E293B',
+        'intelligence-teal': '#0D9488',
+        'teal-text': '#006A61',
+        'teal-container': '#F0FDFA',
+        'teal-border': '#99F6E4',
+        'background': '#F8FAFC',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F1F5F9',
+        'on-surface': '#0F172A',
+        'on-surface-variant': '#64748B',
+        'outline': '#CBD5E1',
+        'outline-variant': '#E2E8F0',
+        'risk-red': '#DC2626',
+        'risk-red-container': '#FEF2F2',
+        'risk-red-text': '#991B1B',
+        'warning-amber': '#D97706',
+        'warning-amber-container': '#FFFBEB',
+        'warning-amber-text': '#92400E',
+        'success-green': '#16A34A',
+        'success-green-container': '#F0FDF4',
+        'success-green-text': '#166534',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '8px',
+        'lg': '10px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'section': '24px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'headline-sm': ['16px', { lineHeight: '24px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '-0.005em', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0em', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0em', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.01em', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.03em', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0em', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'panel-enter': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'panel-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'panel-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body antialiased">
+  <div class="min-h-screen flex">
+    <!-- Fixed Left Navigation Sidebar -->
+    <aside id="app-sidebar" class="w-60 shrink-0 bg-surface border-r border-outline-variant flex flex-col justify-between min-h-screen hidden lg:flex">
+      <div>
+        <div class="h-14 px-4 flex items-center gap-2.5 border-b border-outline-variant">
+          <div class="w-8 h-8 rounded-sm bg-primary text-on-primary flex items-center justify-center shrink-0">
+            <i data-lucide="shield-check" class="w-4 h-4 text-intelligence-teal" aria-hidden="true"></i>
+          </div>
+          <div class="min-w-0">
+            <div data-design-text-token="title-md" class="font-title text-title-md text-on-surface leading-tight">NeverAgain</div>
+            <div data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant truncate">Decision Intelligence</div>
+          </div>
+        </div>
+
+        <nav aria-label="Primary navigation" class="p-3 flex flex-col gap-1">
+          <a href="../overview-revenue-intelligence/OverviewRevenueIntelligence.html" class="flex items-center gap-2.5 px-3 py-2 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-background font-label text-label-lg transition-colors duration-state-change">
+            <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg">Overview</span>
+          </a>
+          <a href="../data-center/DataCenter.html" class="flex items-center gap-2.5 px-3 py-2 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-background font-label text-label-lg transition-colors duration-state-change">
+            <i data-lucide="database" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg">Data Center</span>
+          </a>
+          <a href="../client-intelligence/ClientIntelligence.html" aria-current="page" class="flex items-center gap-2.5 px-3 py-2 rounded-sm bg-primary text-on-primary font-label text-label-lg transition-colors duration-state-change">
+            <i data-lucide="building-2" class="w-4 h-4 text-intelligence-teal shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg">Client Intelligence</span>
+          </a>
+          <a href="../decision-studio/DecisionStudio.html" class="flex items-center gap-2.5 px-3 py-2 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-background font-label text-label-lg transition-colors duration-state-change">
+            <i data-lucide="scale" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg">Decision Studio</span>
+          </a>
+          <a href="../memory-center/MemoryCenter.html" class="flex items-center gap-2.5 px-3 py-2 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-background font-label text-label-lg transition-colors duration-state-change">
+            <i data-lucide="brain" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg">Memory Center</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-3 border-t border-outline-variant flex flex-col gap-3">
+        <div class="px-3 py-2.5 rounded-sm bg-teal-container border border-teal-border">
+          <div class="flex items-center gap-2 mb-0.5">
+            <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="Hindsight Connected" class="inline-block w-2 h-2 rounded-full bg-success-green shrink-0"></span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-teal-text">Hindsight Connected</span>
+          </div>
+          <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">148 verified experiences</p>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 px-2 py-1">
+          <div class="min-w-0">
+            <p data-design-text-token="label-md" class="font-label text-label-md text-on-surface truncate">Meridian Tech Services</p>
+            <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant truncate">Enterprise Workspace</p>
+          </div>
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Workspace settings" class="inline-flex items-center justify-center w-8 h-8 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-background transition-colors duration-state-change shrink-0">
+            <i data-lucide="settings" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Shell -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <header class="h-14 bg-surface border-b border-outline-variant px-4 lg:px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
+        <div class="flex items-center gap-3 min-w-0">
+          <button id="mobile-menu-btn" type="button" aria-label="Toggle navigation" class="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-sm border border-outline-variant text-on-surface-variant hover:text-on-surface">
+            <i data-lucide="menu" class="w-4 h-4"></i>
+          </button>
+          <div class="min-w-0">
+            <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-label-sm text-on-surface-variant">
+              <span data-design-text-token="label-sm">NeverAgain</span>
+              <i data-lucide="chevron-right" class="w-3 h-3" aria-hidden="true"></i>
+              <span data-design-text-token="label-sm" class="text-on-surface">Client Intelligence</span>
+            </nav>
+            <h1 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface truncate">Client Intelligence — Vertex Solutions</h1>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5 shrink-0">
+          <div class="relative hidden md:block">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-on-surface-variant absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true"></i>
+            <input type="search" placeholder="Search clients, invoices..." aria-label="Global search" class="w-52 pl-8 pr-3 py-1.5 rounded-sm border border-outline-variant bg-background text-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-intelligence-teal focus:ring-1 focus:ring-intelligence-teal">
+          </div>
+
+          <div class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm border border-outline-variant bg-surface text-label-md text-on-surface">
+            <i data-lucide="calendar" class="w-3.5 h-3.5 text-on-surface-variant" aria-hidden="true"></i>
+            <span data-design-text-token="label-md" class="tabular-nums">Q3 FY26 (Oct–Dec)</span>
+          </div>
+
+          <a href="../data-center/DataCenter.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-sm bg-primary text-on-primary hover:bg-primary-soft transition-colors duration-state-change">
+            <i data-lucide="upload" class="w-3.5 h-3.5" aria-hidden="true"></i>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Upload Data</span>
+          </a>
+
+          <div class="w-8 h-8 rounded-full bg-surface-subtle border border-outline-variant flex items-center justify-center text-label-md font-semibold text-on-surface" title="Rajesh Kulkarni — CFO">
+            <span data-design-text-token="label-md">RK</span>
+          </div>
+        </div>
+      </header>
+
+      <main class="flex-1 p-4 lg:p-6 max-w-[1440px] w-full mx-auto flex flex-col gap-5">
+        <!-- Client Profile Header Card -->
+        <section class="bg-surface rounded-md border border-outline-variant p-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-4">
+            <div class="w-11 h-11 rounded-md bg-primary text-on-primary flex items-center justify-center font-headline text-headline-sm">VS</div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2.5">
+                <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Vertex Solutions</h2>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm px-2 py-0.5 rounded-sm bg-background border border-outline-variant text-on-surface-variant">CL-1042</span>
+                <span data-design-text-token="label-sm" class="inline-flex items-center px-2 py-0.5 rounded-sm bg-risk-red-container text-risk-red-text font-label text-label-sm">High Risk</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-4 mt-1 text-body-sm text-on-surface-variant">
+                <span class="tabular-nums">Last payment: <strong class="text-on-surface font-medium">18 Nov 2026</strong></span>
+                <span class="tabular-nums">Current billing cycle: <strong class="text-on-surface font-medium">Dec 2026</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <a href="../decision-studio/DecisionStudio.html" class="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-primary text-on-primary hover:bg-primary-soft font-label text-label-lg transition-colors duration-state-change">
+            <i data-lucide="scale" class="w-4 h-4 text-intelligence-teal" aria-hidden="true"></i>
+            <span data-design-text-token="label-lg">Evaluate Decision</span>
+          </a>
+        </section>
+
+        <!-- 5 Client KPI Cards -->
+        <section aria-label="Client financial KPIs" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 items-stretch">
+          <article class="bg-surface rounded-md border border-outline-variant p-4 shadow-sm">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Total invoiced</span>
+            <p data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface tabular-nums mt-1">₹14.8 lakh</p>
+          </article>
+          <article class="bg-surface rounded-md border border-outline-variant p-4 shadow-sm">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Total collected</span>
+            <p data-design-text-token="headline-md" class="font-headline text-headline-md text-success-green-text tabular-nums mt-1">₹8.6 lakh</p>
+          </article>
+          <article class="bg-surface rounded-md border border-outline-variant p-4 shadow-sm">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Outstanding balance</span>
+            <p data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface tabular-nums mt-1">₹6.2 lakh</p>
+          </article>
+          <article class="bg-surface rounded-md border border-outline-variant p-4 shadow-sm">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Overdue balance</span>
+            <p data-design-text-token="headline-md" class="font-headline text-headline-md text-risk-red-text tabular-nums mt-1">₹3.8 lakh</p>
+          </article>
+          <article class="bg-surface rounded-md border border-outline-variant p-4 shadow-sm">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Average payment delay</span>
+            <p data-design-text-token="headline-md" class="font-headline text-headline-md text-warning-amber-text tabular-nums mt-1">34 days</p>
+          </article>
+        </section>
+
+        <!-- Client Tabs -->
+        <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal" class="bg-surface rounded-md border border-outline-variant shadow-sm">
+          <div role="tablist" aria-label="Client Intelligence sections" class="flex items-center gap-6 px-4 pt-3 border-b border-outline-variant overflow-x-auto">
+            <button role="tab" id="tab-overview" aria-selected="true" aria-controls="panel-overview" tabindex="0" class="client-tab pb-3 border-b-2 border-intelligence-teal text-on-surface font-label text-label-lg whitespace-nowrap cursor-pointer">Overview</button>
+            <button role="tab" id="tab-billing" aria-selected="false" aria-controls="panel-billing" tabindex="-1" class="client-tab pb-3 border-b-2 border-transparent text-on-surface-variant hover:text-on-surface font-label text-label-lg whitespace-nowrap cursor-pointer">Billing History</button>
+            <button role="tab" id="tab-interactions" aria-selected="false" aria-controls="panel-interactions" tabindex="-1" class="client-tab pb-3 border-b-2 border-transparent text-on-surface-variant hover:text-on-surface font-label text-label-lg whitespace-nowrap cursor-pointer">Interactions</button>
+            <button role="tab" id="tab-decisions" aria-selected="false" aria-controls="panel-decisions" tabindex="-1" class="client-tab pb-3 border-b-2 border-transparent text-on-surface-variant hover:text-on-surface font-label text-label-lg whitespace-nowrap cursor-pointer">Decisions and Outcomes</button>
+            <button role="tab" id="tab-experiences" aria-selected="false" aria-controls="panel-experiences" tabindex="-1" class="client-tab pb-3 border-b-2 border-transparent text-on-surface-variant hover:text-on-surface font-label text-label-lg whitespace-nowrap cursor-pointer">Learned Experiences</button>
+          </div>
+
+          <!-- Panel: Overview -->
+          <div role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" class="p-4 flex flex-col gap-5">
+            <!-- 3 Analytical Charts -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <!-- Chart 1: Historical Billing vs Payments -->
+              <div class="p-3.5 rounded-sm bg-background border border-outline-variant">
+                <h3 data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface mb-1">Historical billing vs. payments</h3>
+                <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant mb-3">Jul – Dec 2026 (₹ Lakhs)</p>
+                <svg viewBox="0 0 280 120" class="w-full h-28" role="img" aria-label="Historical billing versus payments chart">
+                  <line x1="25" y1="100" x2="270" y2="100" stroke="#CBD5E1"></line>
+                  <rect x="35" y="35" width="12" height="65" rx="2" fill="#0F172A"></rect>
+                  <rect x="49" y="45" width="12" height="55" rx="2" fill="#0D9488"></rect>
+                  <rect x="75" y="30" width="12" height="70" rx="2" fill="#0F172A"></rect>
+                  <rect x="89" y="48" width="12" height="52" rx="2" fill="#0D9488"></rect>
+                  <rect x="115" y="25" width="12" height="75" rx="2" fill="#0F172A"></rect>
+                  <rect x="129" y="58" width="12" height="42" rx="2" fill="#0D9488"></rect>
+                  <rect x="155" y="28" width="12" height="72" rx="2" fill="#0F172A"></rect>
+                  <rect x="169" y="65" width="12" height="35" rx="2" fill="#0D9488"></rect>
+                  <rect x="195" y="22" width="12" height="78" rx="2" fill="#0F172A"></rect>
+                  <rect x="209" y="75" width="12" height="25" rx="2" fill="#0D9488"></rect>
+                  <rect x="235" y="20" width="12" height="80" rx="2" fill="#0F172A"></rect>
+                  <rect x="249" y="88" width="12" height="12" rx="2" fill="#0D9488"></rect>
+                  <text x="48" y="114" font-size="10" fill="#64748B" text-anchor="middle">Jul</text>
+                  <text x="88" y="114" font-size="10" fill="#64748B" text-anchor="middle">Aug</text>
+                  <text x="128" y="114" font-size="10" fill="#64748B" text-anchor="middle">Sep</text>
+                  <text x="168" y="114" font-size="10" fill="#64748B" text-anchor="middle">Oct</text>
+                  <text x="208" y="114" font-size="10" fill="#64748B" text-anchor="middle">Nov</text>
+                  <text x="248" y="114" font-size="10" fill="#64748B" text-anchor="middle">Dec</text>
+                </svg>
+              </div>
+
+              <!-- Chart 2: Monthly Payment Delays -->
+              <div class="p-3.5 rounded-sm bg-background border border-outline-variant">
+                <h3 data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface mb-1">Monthly payment delays</h3>
+                <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant mb-3">Days past due date</p>
+                <svg viewBox="0 0 280 120" class="w-full h-28" role="img" aria-label="Monthly payment delays trend">
+                  <line x1="25" y1="100" x2="270" y2="100" stroke="#CBD5E1"></line>
+                  <polyline fill="none" stroke="#DC2626" stroke-width="2.5" points="45,82 85,78 125,68 165,54 205,40 245,25"></polyline>
+                  <circle cx="45" cy="82" r="3.5" fill="#DC2626"></circle>
+                  <circle cx="85" cy="78" r="3.5" fill="#DC2626"></circle>
+                  <circle cx="125" cy="68" r="3.5" fill="#DC2626"></circle>
+                  <circle cx="165" cy="54" r="3.5" fill="#DC2626"></circle>
+                  <circle cx="205" cy="40" r="3.5" fill="#DC2626"></circle>
+                  <circle cx="245" cy="25" r="3.5" fill="#DC2626"></circle>
+                  <text x="245" y="17" font-size="10" fill="#991B1B" text-anchor="middle" font-weight="600">34d</text>
+                  <text x="45" y="114" font-size="10" fill="#64748B" text-anchor="middle">Jul</text>
+                  <text x="85" y="114" font-size="10" fill="#64748B" text-anchor="middle">Aug</text>
+                  <text x="125" y="114" font-size="10" fill="#64748B" text-anchor="middle">Sep</text>
+                  <text x="165" y="114" font-size="10" fill="#64748B" text-anchor="middle">Oct</text>
+                  <text x="205" y="114" font-size="10" fill="#64748B" text-anchor="middle">Nov</text>
+                  <text x="245" y="114" font-size="10" fill="#64748B" text-anchor="middle">Dec</text>
+                </svg>
+              </div>
+
+              <!-- Chart 3: Outstanding Balance Trend -->
+              <div class="p-3.5 rounded-sm bg-background border border-outline-variant">
+                <h3 data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface mb-1">Outstanding balance trend</h3>
+                <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant mb-3">Cumulative exposure (₹6.2L)</p>
+                <svg viewBox="0 0 280 120" class="w-full h-28" role="img" aria-label="Outstanding balance trend">
+                  <line x1="25" y1="100" x2="270" y2="100" stroke="#CBD5E1"></line>
+                  <polyline fill="none" stroke="#D97706" stroke-width="2.5" points="45,86 85,80 125,70 165,58 205,42 245,26"></polyline>
+                  <circle cx="45" cy="86" r="3.5" fill="#D97706"></circle>
+                  <circle cx="85" cy="80" r="3.5" fill="#D97706"></circle>
+                  <circle cx="125" cy="70" r="3.5" fill="#D97706"></circle>
+                  <circle cx="165" cy="58" r="3.5" fill="#D97706"></circle>
+                  <circle cx="205" cy="42" r="3.5" fill="#D97706"></circle>
+                  <circle cx="245" cy="26" r="3.5" fill="#D97706"></circle>
+                  <text x="242" y="17" font-size="10" fill="#92400E" text-anchor="middle" font-weight="600">₹6.2L</text>
+                  <text x="45" y="114" font-size="10" fill="#64748B" text-anchor="middle">Jul</text>
+                  <text x="85" y="114" font-size="10" fill="#64748B" text-anchor="middle">Aug</text>
+                  <text x="125" y="114" font-size="10" fill="#64748B" text-anchor="middle">Sep</text>
+                  <text x="165" y="114" font-size="10" fill="#64748B" text-anchor="middle">Oct</text>
+                  <text x="205" y="114" font-size="10" fill="#64748B" text-anchor="middle">Nov</text>
+                  <text x="245" y="114" font-size="10" fill="#64748B" text-anchor="middle">Dec</text>
+                </svg>
+              </div>
+            </div>
+
+            <!-- Client DNA + AI Recommended Next Action -->
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+              <!-- Prominent Client DNA Panel (8 cols) -->
+              <article class="xl:col-span-8 rounded-md border border-teal-border bg-teal-container p-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-teal-border">
+                  <div class="flex items-center gap-2">
+                    <i data-lucide="dna" class="w-4 h-4 text-teal-text" aria-hidden="true"></i>
+                    <h3 data-design-text-token="title-md" class="font-title text-title-md text-teal-text">Client DNA — Hindsight Learned Observations</h3>
+                  </div>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm px-2 py-0.5 rounded-sm bg-surface text-teal-text border border-teal-border">6 Verified Observations</span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div class="p-3 rounded-sm bg-surface border border-outline-variant">
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant uppercase">Typical payment behaviour</span>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface mt-1">Clears invoices in batch runs on the 18th–22nd; rarely pays partial retainers.</p>
+                    <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-teal-text mt-1.5">Ref: EXP-2026-019 • 14 Aug 2026</p>
+                  </div>
+
+                  <div class="p-3 rounded-sm bg-surface border border-outline-variant">
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant uppercase">Recurring invoice disputes</span>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface mt-1">Challenges out-of-scope cloud pass-through charges lacking prior PO amendment.</p>
+                    <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-teal-text mt-1.5">Ref: EXP-2026-044 • 09 Sep 2026</p>
+                  </div>
+
+                  <div class="p-3 rounded-sm bg-surface border border-outline-variant">
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant uppercase">Previous payment commitments</span>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface mt-1">Missed 2 consecutive verbal settlement dates in Oct 2026 before partial NEFT.</p>
+                    <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-teal-text mt-1.5">Ref: EXP-2026-082 • 29 Oct 2026</p>
+                  </div>
+
+                  <div class="p-3 rounded-sm bg-surface border border-outline-variant">
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm text-success-green-text uppercase">Successful collection approaches</span>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface mt-1">Joint call between Account Director and Client VP Finance with signed UAT pack.</p>
+                    <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-teal-text mt-1.5">Ref: EXP-2026-091 • 18 Nov 2026</p>
+                  </div>
+
+                  <div class="p-3 rounded-sm bg-surface border border-outline-variant">
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm text-risk-red-text uppercase">Failed collection approaches</span>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface mt-1">Automated weekly dunning emails to AP alias were ignored for 28+ days.</p>
+                    <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-teal-text mt-1.5">Ref: EXP-2026-067 • 11 Oct 2026</p>
+                  </div>
+
+                  <div class="p-3 rounded-sm bg-surface border border-outline-variant">
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm text-warning-amber-text uppercase">Recent changes in behaviour</span>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface mt-1">Delay widened from 14d to 34d following their Q3 procurement leadership change.</p>
+                    <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-teal-text mt-1.5">Ref: EXP-2026-131 • 02 Dec 2026</p>
+                  </div>
+                </div>
+              </article>
+
+              <!-- AI-Recommended Next Action Panel (4 cols) -->
+              <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="xl:col-span-4 bg-surface rounded-md border border-outline-variant p-4 shadow-sm flex flex-col justify-between gap-4">
+                <div>
+                  <div class="flex items-center gap-2 mb-2">
+                    <i data-lucide="compass" class="w-4 h-4 text-intelligence-teal" aria-hidden="true"></i>
+                    <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">AI-recommended next action</h3>
+                  </div>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface mb-3">
+                    Escalate overdue invoices (<span class="tabular-nums font-medium">₹3,80,000</span>) directly to Vertex VP Finance with signed UAT sign-offs attached, and pause new credit approvals in Decision Studio.
+                  </p>
+                  <div class="p-2.5 rounded-sm bg-background border border-outline-variant text-label-sm text-on-surface-variant">
+                    Grounded in verified outcomes <span class="font-mono text-on-surface">EXP-2026-091</span> and <span class="font-mono text-on-surface">EXP-2026-067</span>.
+                  </div>
+                </div>
+                <footer class="pt-3 border-t border-outline-variant flex items-center justify-end gap-2">
+                  <a href="../decision-studio/DecisionStudio.html" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-sm bg-primary text-on-primary hover:bg-primary-soft font-label text-label-md transition-colors duration-state-change">
+                    <span data-design-text-token="label-md">Evaluate in Decision Studio</span>
+                  </a>
+                </footer>
+              </article>
+            </div>
+
+            <!-- Invoice History Table -->
+            <div class="rounded-md border border-outline-variant overflow-hidden">
+              <div class="px-4 py-3 bg-background border-b border-outline-variant flex items-center justify-between">
+                <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Invoice history</h3>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant tabular-nums">Showing 4 recent invoices</span>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead class="bg-background border-b border-outline-variant">
+                    <tr>
+                      <th scope="col" class="bg-background px-4 py-2.5 text-label-md font-label text-on-surface">Invoice ID</th>
+                      <th scope="col" class="bg-background px-4 py-2.5 text-label-md font-label text-on-surface">Issue date</th>
+                      <th scope="col" class="bg-background px-4 py-2.5 text-label-md font-label text-on-surface">Due date</th>
+                      <th scope="col" class="bg-background px-4 py-2.5 text-label-md font-label text-on-surface text-right">Amount</th>
+                      <th scope="col" class="bg-background px-4 py-2.5 text-label-md font-label text-on-surface">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-outline-variant bg-surface">
+                    <tr>
+                      <td class="px-4 py-2.5 font-mono text-mono-sm text-on-surface">INV-2026-0841</td>
+                      <td class="px-4 py-2.5 text-body-sm text-on-surface-variant tabular-nums">13 Oct 2026</td>
+                      <td class="px-4 py-2.5 text-body-sm text-on-surface-variant tabular-nums">12 Nov 2026</td>
+                      <td class="px-4 py-2.5 text-body-sm text-on-surface text-right tabular-nums">₹2,45,000</td>
+                      <td class="px-4 py-2.5"><span class="inline-flex px-2 py-0.5 rounded-sm bg-risk-red-container text-risk-red-text font-label text-label-sm">Overdue (35d)</span></td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-2.5 font-mono text-mono-sm text-on-surface">INV-2026-0798</td>
+                      <td class="px-4 py-2.5 text-body-sm text-on-surface-variant tabular-nums">15 Sep 2026</td>
+                      <td class="px-4 py-2.5 text-body-sm text-on-surface-variant tabular-nums">15 Oct 2026</td>
+                      <td class="px-4 py-2.5 text-body-sm text-on-surface text-right tabular-nums">₹1,35,000</td>
+                      <td class="px-4 py-2.5"><span class="inline-flex px-2 py-0.5 rounded-sm bg-risk-red-container text-risk-red-text font-label text-label-sm">Overdue (63d)</span></td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-2.5 font-mono text-mono-sm text-on-surface">INV-2026-0884</td>
+                      <td class="px-4 py-2.5 text-body-sm text-on-surface-variant tabular-nums">01 Dec 2026</td>
+                      <td class="px-4 py-2.5 text-body-sm text-on-surface-variant tabular-nums">31 Dec 2026</td>
+                      <td class="px-4 py-2.5 text-body-sm text-on-surface text-right tabular-nums">₹2,40,000</td>
+                      <td class="px-4 py-2.5"><span class="inline-flex px-2 py-0.5 rounded-sm bg-background border border-outline-variant text-on-surface-variant font-label text-label-sm">Not yet due</span></td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-2.5 font-mono text-mono-sm text-on-surface">INV-2026-0712</td>
+                      <td class="px-4 py-2.5 text-body-sm text-on-surface-variant tabular-nums">12 Aug 2026</td>
+                      <td class="px-4 py-2.5 text-body-sm text-on-surface-variant tabular-nums">11 Sep 2026</td>
+                      <td class="px-4 py-2.5 text-body-sm text-on-surface text-right tabular-nums">₹2,10,000</td>
+                      <td class="px-4 py-2.5"><span class="inline-flex px-2 py-0.5 rounded-sm bg-success-green-container text-success-green-text font-label text-label-sm">Paid (18 Nov)</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel: Billing History -->
+          <div role="tabpanel" id="panel-billing" aria-labelledby="tab-billing" hidden class="p-4 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-title text-title-md text-on-surface">Full Billing &amp; Payment Ledger</h3>
+              <span class="font-label text-label-sm text-on-surface-variant tabular-nums">6 transactions • Q2–Q3 FY26</span>
+            </div>
+            <div class="overflow-x-auto rounded-sm border border-outline-variant">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-background border-b border-outline-variant">
+                  <tr>
+                    <th scope="col" class="bg-background px-4 py-2.5 text-label-md font-label text-on-surface">Reference</th>
+                    <th scope="col" class="bg-background px-4 py-2.5 text-label-md font-label text-on-surface">Date</th>
+                    <th scope="col" class="bg-background px-4 py-2.5 text-label-md font-label text-on-surface">Type</th>
+                    <th scope="col" class="bg-background px-4 py-2.5 text-label-md font-label text-on-surface text-right">Amount</th>
+                    <th scope="col" class="bg-background px-4 py-2.5 text-label-md font-label text-on-surface">Settlement</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-outline-variant bg-surface">
+                  <tr>
+                    <td class="px-4 py-2.5 font-mono text-mono-sm text-on-surface">INV-2026-0884</td>
+                    <td class="px-4 py-2.5 text-body-sm text-on-surface-variant tabular-nums">01 Dec 2026</td>
+                    <td class="px-4 py-2.5 text-body-sm text-on-surface">Milestone 4 Retainer</td>
+                    <td class="px-4 py-2.5 text-body-sm text-on-surface text-right tabular-nums">₹2,40,000</td>
+                    <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded-sm bg-background border border-outline-variant font-label text-label-sm text-on-surface-variant">Due 31 Dec</span></td>
+                  </tr>
+                  <tr>
+                    <td class="px-4 py-2.5 font-mono text-mono-sm text-on-surface">NEFT-8841209</td>
+                    <td class="px-4 py-2.5 text-body-sm text-on-surface-variant tabular-nums">18 Nov 2026</td>
+                    <td class="px-4 py-2.5 text-body-sm text-success-green-text">Payment Received</td>
+                    <td class="px-4 py-2.5 text-body-sm text-success-green-text text-right tabular-nums">₹2,10,000</td>
+                    <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded-sm bg-success-green-container text-success-green-text font-label text-label-sm">Cleared</span></td>
+                  </tr>
+                  <tr>
+                    <td class="px-4 py-2.5 font-mono text-mono-sm text-on-surface">INV-2026-0841</td>
+                    <td class="px-4 py-2.5 text-body-sm text-on-surface-variant tabular-nums">13 Oct 2026</td>
+                    <td class="px-4 py-2.5 text-body-sm text-on-surface">Cloud Migration Sprint</td>
+                    <td class="px-4 py-2.5 text-body-sm text-on-surface text-right tabular-nums">₹2,45,000</td>
+                    <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded-sm bg-risk-red-container text-risk-red-text font-label text-label-sm">Overdue 35d</span></td>
+                  </tr>
+                  <tr>
+                    <td class="px-4 py-2.5 font-mono text-mono-sm text-on-surface">INV-2026-0798</td>
+                    <td class="px-4 py-2.5 text-body-sm text-on-surface-variant tabular-nums">15 Sep 2026</td>
+                    <td class="px-4 py-2.5 text-body-sm text-on-surface">API Integration Phase 1</td>
+                    <td class="px-4 py-2.5 text-body-sm text-on-surface text-right tabular-nums">₹1,35,000</td>
+                    <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded-sm bg-risk-red-container text-risk-red-text font-label text-label-sm">Overdue 63d</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Panel: Interactions -->
+          <div role="tabpanel" id="panel-interactions" aria-labelledby="tab-interactions" hidden class="p-4 flex flex-col gap-3">
+            <h3 class="font-title text-title-md text-on-surface">Logged Client Interactions</h3>
+            <div class="flex flex-col gap-2.5">
+              <div class="p-3 rounded-sm bg-background border border-outline-variant flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p class="text-body-sm font-medium text-on-surface">Escalation Call with VP Finance (S. Menon)</p>
+                  <p class="text-body-sm text-on-surface-variant">Requested signed UAT pack prior to releasing Nov batch payment.</p>
+                </div>
+                <span class="font-label text-label-sm text-on-surface-variant tabular-nums">12 Nov 2026</span>
+              </div>
+              <div class="p-3 rounded-sm bg-background border border-outline-variant flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p class="text-body-sm font-medium text-on-surface">Procurement Lead Handover Notice</p>
+                  <p class="text-body-sm text-on-surface-variant">New procurement head requires PO amendment for any cloud pass-through.</p>
+                </div>
+                <span class="font-label text-label-sm text-on-surface-variant tabular-nums">01 Dec 2026</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel: Decisions and Outcomes -->
+          <div role="tabpanel" id="panel-decisions" aria-labelledby="tab-decisions" hidden class="p-4 flex flex-col gap-3">
+            <h3 class="font-title text-title-md text-on-surface">Historical Decisions &amp; Outcomes</h3>
+            <div class="overflow-x-auto rounded-sm border border-outline-variant">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-background border-b border-outline-variant">
+                  <tr>
+                    <th scope="col" class="bg-background px-4 py-2.5 text-label-md font-label text-on-surface">Decision ID</th>
+                    <th scope="col" class="bg-background px-4 py-2.5 text-label-md font-label text-on-surface">Action Taken</th>
+                    <th scope="col" class="bg-background px-4 py-2.5 text-label-md font-label text-on-surface">Verified Outcome</th>
+                    <th scope="col" class="bg-background px-4 py-2.5 text-label-md font-label text-on-surface">Date</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-outline-variant bg-surface">
+                  <tr>
+                    <td class="px-4 py-2.5 font-mono text-mono-sm text-on-surface">DEC-2026-071</td>
+                    <td class="px-4 py-2.5 text-body-sm text-on-surface">Joint CFO-to-VP Finance UAT Review</td>
+                    <td class="px-4 py-2.5 text-body-sm text-success-green-text">₹2,10,000 recovered in 6 days</td>
+                    <td class="px-4 py-2.5 text-body-sm text-on-surface-variant tabular-nums">18 Nov 2026</td>
+                  </tr>
+                  <tr>
+                    <td class="px-4 py-2.5 font-mono text-mono-sm text-on-surface">DEC-2026-052</td>
+                    <td class="px-4 py-2.5 text-body-sm text-on-surface">Extended 30d credit on verbal promise</td>
+                    <td class="px-4 py-2.5 text-body-sm text-risk-red-text">Delayed 45d; ₹1.35L still open</td>
+                    <td class="px-4 py-2.5 text-body-sm text-on-surface-variant tabular-nums">29 Oct 2026</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Panel: Learned Experiences -->
+          <div role="tabpanel" id="panel-experiences" aria-labelledby="tab-experiences" hidden class="p-4 flex flex-col gap-3">
+            <h3 class="font-title text-title-md text-on-surface">Verified Hindsight Experiences (Vertex Solutions)</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div class="p-3 rounded-sm bg-teal-container border border-teal-border">
+                <span class="font-mono text-mono-sm text-teal-text">EXP-2026-091 • 18 Nov 2026</span>
+                <p class="text-body-sm text-on-surface mt-1">VP Finance escalation with signed UAT pack resolves batch-payment holds within 9 days.</p>
+              </div>
+              <div class="p-3 rounded-sm bg-risk-red-container border border-risk-red">
+                <span class="font-mono text-mono-sm text-risk-red-text">EXP-2026-082 • 29 Oct 2026</span>
+                <p class="text-body-sm text-on-surface mt-1">Verbal delivery-manager payment commitments are unreliable when prior cycle delay exceeds 20 days.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+      const btn = document.getElementById('mobile-menu-btn');
+      const sidebar = document.getElementById('app-sidebar');
+      if (btn && sidebar) {
+        btn.addEventListener('click', () => {
+          sidebar.classList.toggle('hidden');
+          sidebar.classList.toggle('fixed');
+          sidebar.classList.toggle('inset-y-0');
+          sidebar.classList.toggle('left-0');
+          sidebar.classList.toggle('z-30');
+        });
+      }
+      const tabs = document.querySelectorAll('.client-tab');
+      const panels = document.querySelectorAll('[role="tabpanel"]');
+      tabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+          tabs.forEach(t => {
+            t.setAttribute('aria-selected', 'false');
+            t.setAttribute('tabindex', '-1');
+            t.classList.remove('border-intelligence-teal', 'text-on-surface');
+            t.classList.add('border-transparent', 'text-on-surface-variant');
+          });
+          panels.forEach(p => p.hidden = true);
+          tab.setAttribute('aria-selected', 'true');
+          tab.setAttribute('tabindex', '0');
+          tab.classList.add('border-intelligence-teal', 'text-on-surface');
+          tab.classList.remove('border-transparent', 'text-on-surface-variant');
+          const target = document.getElementById(tab.getAttribute('aria-controls'));
+          if (target) target.hidden = false;
+        });
+      });
+    });
+  </script>
+
+
+</body></html>
