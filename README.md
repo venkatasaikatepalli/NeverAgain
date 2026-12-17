@@ -17,6 +17,7 @@ NeverAgain is a Django REST + React decision intelligence application with Groq 
 - Python 3.11+
 - Node.js 20+
 - npm
+- Docker Desktop (optional, for container deployment)
 
 ## First-time setup
 
@@ -66,6 +67,31 @@ Open:
 - Transaction types: `Invoice`, `Payment`, `Credit`, `Adjustment`.
 - Transaction IDs must be unique.
 - Amounts must be positive.
+
+## Make and Docker commands
+
+```bash
+make setup        # Create .venv and install backend dependencies
+make install      # Install backend and frontend dependencies
+make migrate      # Apply Django migrations
+make test         # Run Django tests plus frontend lint/build
+make run          # Start Django on 8000 and Vite on 3000
+make build        # Build the frontend
+make docker-test  # Validate Docker Compose configuration
+make build-docker # Build Docker images
+make deploy       # Build and start the complete Docker stack
+make logs         # Follow container logs
+make down         # Stop the Docker stack
+make clean        # Remove generated frontend/build artifacts
+```
+
+Docker URLs:
+
+- UI: http://localhost:3000
+- API: http://localhost:3000/api/
+- Django admin: http://localhost:3000/admin/
+
+Docker Compose persists SQLite data in the `neveragain-db` named volume.
 
 ## Useful commands
 
