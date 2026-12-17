@@ -11,6 +11,7 @@ import {
   fetchWorkspaceState,
   loadWorkspaceState,
   persistWorkspaceState,
+  resetNeverAgainRemote,
   recordHumanDecisionInState,
   recordHumanDecisionRemote,
   recordOutcomeInState,
@@ -56,6 +57,14 @@ export default function App() {
     const fresh = resetWorkspaceState();
     setState(fresh);
     setSelectedClientId('vertex-solutions');
+    resetNeverAgainRemote().then(async () => {
+      const remote = await fetchWorkspaceState();
+      if (remote) {
+        setState(remote);
+        saveWorkspaceState(remote);
+      }
+      setSelectedClientId('vertex-solutions');
+    }).catch(() => undefined);
   };
 
   const handleStageDataset = (payload: {

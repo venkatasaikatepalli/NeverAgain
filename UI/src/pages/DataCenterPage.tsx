@@ -12,7 +12,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
-import { getSampleCsvText, parseCsvIngestion, stageCsvRemote } from '../services/neverAgainApi';
+import { getNeverAgainCsvText, parseCsvIngestion, stageCsvRemote } from '../services/neverAgainApi';
 import { NeverAgainStoreState, PageRoute, UploadedPreviewRow } from '../types/neveragain';
 import { formatInrExact } from '../utils/formatters';
 
@@ -42,12 +42,12 @@ export const DataCenterPage: React.FC<DataCenterPageProps> = ({
   const [importSuccessVisible, setImportSuccessVisible] = useState(false);
   const [lastImportedCount, setLastImportedCount] = useState<number>(state.acceptedCount);
 
-  const handleLoadSample = () => {
-    const csv = getSampleCsvText();
-    const parsed = parseCsvIngestion(csv, 'Sample_Q3_Receivables_Batch.csv');
+  const handleLoadNeverAgainData = () => {
+    const csv = getNeverAgainCsvText();
+    const parsed = parseCsvIngestion(csv, 'NeverAgain_Q3_Receivables_Batch.csv');
     setImportSuccessVisible(false);
     onStageDataset({
-      fileName: 'Sample_Q3_Receivables_Batch.csv',
+      fileName: 'NeverAgain_Q3_Receivables_Batch.csv',
       totalRows: parsed.totalRows,
       acceptedCount: parsed.acceptedCount,
       rejectedCount: parsed.rejectedCount,
@@ -83,8 +83,8 @@ export const DataCenterPage: React.FC<DataCenterPageProps> = ({
         onStageDataset(parsed);
       }).catch(() => undefined);
     } else {
-      // Stage Excel workbook metadata with sample validation preview
-      const parsed = parseCsvIngestion(getSampleCsvText(), file.name);
+      // Stage Excel workbook metadata with NeverAgain validation preview
+      const parsed = parseCsvIngestion(getNeverAgainCsvText(), file.name);
       onStageDataset({
         fileName: file.name,
         totalRows: 148,
@@ -121,11 +121,11 @@ export const DataCenterPage: React.FC<DataCenterPageProps> = ({
             </div>
             <button
               type="button"
-              onClick={handleLoadSample}
+              onClick={handleLoadNeverAgainData}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-outline-variant bg-background text-on-surface hover:bg-surface-subtle font-label text-label-md transition-colors duration-150 cursor-pointer"
             >
               <FileSpreadsheet className="w-3.5 h-3.5 text-intelligence-teal" aria-hidden="true" />
-              <span>Load Sample Dataset</span>
+              <span>Load NeverAgain Dataset</span>
             </button>
           </div>
 

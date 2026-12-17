@@ -1,4 +1,4 @@
-import { INITIAL_AR_AGING_BUCKETS, INITIAL_STORE_STATE, SAMPLE_CSV_DATASET } from '../data/mockData';
+import { INITIAL_AR_AGING_BUCKETS, INITIAL_STORE_STATE, NEVERAGAIN_CSV_DATASET } from '../data/mockData';
 import {
   ArAgingBucket,
   ClientRecord,
@@ -367,8 +367,8 @@ export function parseCsvIngestion(
   };
 }
 
-export function getSampleCsvText(): string {
-  return SAMPLE_CSV_DATASET;
+export function getNeverAgainCsvText(): string {
+  return NEVERAGAIN_CSV_DATASET;
 }
 
 export function recordHumanDecisionInState(
@@ -523,6 +523,12 @@ export async function fetchWorkspaceState(): Promise<NeverAgainStoreState | null
   } catch {
     return null;
   }
+}
+
+export async function resetNeverAgainRemote(): Promise<{ status: string; clients: number }> {
+  return apiRequest<{ status: string; clients: number }>('/reset/', {
+    method: 'POST',
+  });
 }
 
 export async function persistWorkspaceState(state: NeverAgainStoreState): Promise<void> {

@@ -1,11 +1,12 @@
 from django.shortcuts import render
 import csv
 import io
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 import uuid
 
 from django.conf import settings
+from django.core.management import call_command
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
@@ -18,13 +19,123 @@ def get_state():
     return snapshot
 
 
+def db_client_to_workspace(client):
+    transactions = client.transactions.all().order_by('-transaction_date')
+    invoices = transactions.filter(transaction_type='Invoice')
+    payments = transactions.filter(transaction_type='Payment')
+    invoiced = sum((row.amount_inr for row in invoices), Decimal('0'))
+    collected = sum((row.amount_inr for row in payments), Decimal('0'))
+    outstanding = max(Decimal('0'), invoiced - collected)
+
+    overdue = Decimal('0')
+    for invoice in invoices:
+        if invoice.due_date and invoice.due_date < date.today():
+            overdue += invoice.amount_inr
+    overdue = min(outstanding, overdue)
+
+    series = []
+    month_names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+    today = date.today()
+    for offset in range(5, -1, -1):
+        year = today.year
+        month = today.month - offset
+        while month <= 0:
+            month += 12
+            year -= 1
+        month_invoices = sum((row.amount_inr for row in invoices.filter(transaction_date__year=year, transaction_date__month=month)), Decimal('0'))
+        month_payments = sum((row.amount_inr for row in payments.filter(transaction_date__year=year, transaction_date__month=month)), Decimal('0'))
+        month_outstanding = max(Decimal('0'), month_invoices - month_payments)
+        series.append({
+            'month': month_names[month - 1],
+            'invoicedLakhs': float(month_invoices / Decimal('100000')),
+            'collectedLakhs': float(month_payments / Decimal('100000')),
+            'avgDelayDays': max(0, client.payment_terms_days - 5) if month_payments else client.payment_terms_days,
+            'outstandingLakhs': float(month_outstanding / Decimal('100000')),
+        })
+
+    latest_payment = payments.first()
+    invoice_preview = []
+    for invoice in invoices[:8]:
+        is_overdue = bool(invoice.due_date and invoice.due_date < date.today())
+        invoice_preview.append({
+            'invoiceId': invoice.transaction_id,
+            'issueDate': invoice.transaction_date.strftime('%d %b %Y'),
+            'dueDate': invoice.due_date.strftime('%d %b %Y') if invoice.due_date else '—',
+            'amountInr': float(invoice.amount_inr),
+            'statusLabel': 'Overdue' if is_overdue else 'Due',
+            'statusTone': 'danger' if is_overdue else 'neutral',
+        })
+
+    ledger = []
+    for row in transactions[:12]:
+        ledger.append({
+            'reference': row.transaction_id,
+            'date': row.transaction_date.strftime('%d %b %Y'),
+            'type': row.description or row.transaction_type,
+            'amountInr': float(row.amount_inr),
+            'isPayment': row.transaction_type == 'Payment',
+            'settlementLabel': 'Cleared' if row.transaction_type == 'Payment' else ('Overdue' if row.due_date and row.due_date < date.today() else 'Due'),
+            'settlementTone': 'success' if row.transaction_type == 'Payment' else ('danger' if row.due_date and row.due_date < date.today() else 'neutral'),
+        })
+
+    decisions = DecisionRecord.objects.filter(client_id=client.client_id).order_by('-created_at')
+    historical = []
+    for decision in decisions[:8]:
+        historical.append({
+            'decisionId': decision.decision_id,
+            'actionTaken': f'{decision.choice}: {decision.decision_type}',
+            'verifiedOutcome': 'Pending settlement verification',
+            'outcomeTone': 'neutral',
+            'date': decision.created_at.strftime('%d %b %Y'),
+        })
+
+    initials = ''.join(part[0] for part in client.name.split()[:2]).upper()
+    avg_delay = client.payment_terms_days if outstanding > 0 else max(0, client.payment_terms_days - 10)
+    return {
+        'id': client.client_id,
+        'code': client.code,
+        'initials': initials,
+        'name': client.name,
+        'riskLevel': client.risk_level,
+        'monthlyBillingInr': float(invoiced / Decimal('24')) if invoiced else 0,
+        'totalInvoicedInr': float(invoiced),
+        'totalCollectedInr': float(collected),
+        'outstandingInr': float(outstanding),
+        'overdueInr': float(overdue),
+        'avgDelayDays': avg_delay,
+        'paymentTrend': 'Worsening' if client.risk_level == 'High Risk' else ('Stable' if client.risk_level == 'Low Risk' else 'Volatile'),
+        'paymentTrendTone': 'danger' if client.risk_level == 'High Risk' else ('success' if client.risk_level == 'Low Risk' else 'warning'),
+        'recommendedAction': 'Hold additional credit and verify ledger evidence' if client.risk_level == 'High Risk' else 'Continue monitored terms',
+        'lastPaymentDate': latest_payment.transaction_date.strftime('%d %b %Y') if latest_payment else 'No payment recorded',
+        'currentBillingCycle': date.today().strftime('%b %Y'),
+        'series6m': series,
+        'dnaObservations': [],
+        'aiNextAction': {'summary': 'Review open invoices and attach signed PO, UAT, or ledger evidence before extending terms.', 'groundedRefs': []},
+        'invoices': invoice_preview,
+        'ledger': ledger,
+        'interactions': [],
+        'historicalDecisions': historical,
+    }
+
+
 @api_view(['GET', 'POST'])
 def workspace(request):
     snapshot = get_state()
     if request.method == 'POST':
         snapshot.state = request.data
         snapshot.save(update_fields=['state', 'updated_at'])
-    return Response(snapshot.state)
+
+    state = dict(snapshot.state or {})
+    if not isinstance(state.get('clients'), list):
+        state['clients'] = []
+
+    db_ids = {client.client_id for client in ClientAccount.objects.all()}
+    state_clients = [client for client in state['clients'] if client.get('id') not in db_ids]
+    state_clients.extend(db_client_to_workspace(client) for client in ClientAccount.objects.all().order_by('-created_at'))
+    state['clients'] = state_clients
+    snapshot.state = state
+    snapshot.save(update_fields=['state', 'updated_at'])
+    return Response(state)
 
 
 @api_view(['POST'])
@@ -201,6 +312,15 @@ def stage_csv(request):
     snapshot.state = state
     snapshot.save(update_fields=['state', 'updated_at'])
     return Response({'fileName': file.name, 'totalRows': total, 'acceptedCount': accepted, 'rejectedCount': rejected, 'duplicateIdsCount': duplicate, 'invalidDatesCount': invalid, 'missingValuesCount': missing, 'previewRows': preview[:8]})
+@api_view(['POST'])
+def reset_neveragain(request):
+    call_command('seed_realistic_data', clear=True)
+    snapshot = get_state()
+    snapshot.state = {}
+    snapshot.save(update_fields=['state', 'updated_at'])
+    return Response({'status': 'NeverAgain data reset and restored', 'clients': ClientAccount.objects.count()})
+
+
 @api_view(['GET'])
 def integration_status(request):
     groq_ready = bool(getattr(settings, 'GROQ_API_KEY', ''))

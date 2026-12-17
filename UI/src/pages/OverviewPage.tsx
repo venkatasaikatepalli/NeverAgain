@@ -41,14 +41,14 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ state, onNavigate })
 
   return (
     <>
-      {/* Context & Synthetic Data Banner */}
+      {/* Context & NeverAgain Data Banner */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="font-body text-body-sm text-on-surface-variant">
           Every decision teaches the next. Executive receivables exposure and Hindsight-backed collection intelligence.
         </p>
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm bg-surface border border-outline-variant text-label-sm text-on-surface-variant">
           <Info className="w-3.5 h-3.5 text-intelligence-teal" aria-hidden="true" />
-          <span>Synthetic Demonstration Data · INR (₹) · {state.selectedPeriod}</span>
+          <span>NeverAgain Enterprise Data · INR (₹) · {state.selectedPeriod}</span>
         </span>
       </div>
 

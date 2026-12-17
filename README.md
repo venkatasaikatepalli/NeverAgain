@@ -7,7 +7,7 @@ NeverAgain is a Django REST + React decision intelligence application with Groq 
 - `UI/` — React/Vite frontend
 - `backend/` — Django REST API, models, migrations, SQLite database
 - `templates/` — downloadable onboarding CSV templates
-- `sample_data/` — ready-to-import demonstration datasets
+- `NeverAgainData/` — ready-to-import NeverAgain datasets
 - `docs/` — original Stitch design exports and product documentation
 - `README.md` — setup and run instructions
 
@@ -56,7 +56,7 @@ Open:
 1. Open **Client Intelligence**.
 2. Click **Onboard New Client**.
 3. Complete **Phase 1: Client master** and create the client in SQLite.
-4. Download `templates/transaction_history_template.csv` or use `sample_data/aurum_transactions_2_year.csv`.
+4. Download `templates/transaction_history_template.csv` or use `NeverAgainData/aurum_transactions_2_year.csv`.
 5. Upload the CSV in **Phase 2: 2-year transactions**.
 6. Review accepted/rejected rows in **Phase 3: Database validation**.
 
@@ -74,6 +74,9 @@ Open:
 make setup        # Create .venv and install backend dependencies
 make install      # Install backend and frontend dependencies
 make migrate      # Apply Django migrations
+make seed         # Seed realistic Indian manufacturing data
+make seed-clean   # Clear and reseed NeverAgain data
+make reset        # Alias for resetting NeverAgain data
 make test         # Run Django tests plus frontend lint/build
 make run          # Start Django on 8000 and Vite on 3000
 make build        # Build the frontend

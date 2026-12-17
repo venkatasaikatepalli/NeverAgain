@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-.PHONY: help setup install test migrate run dev build build-docker deploy down logs clean docker-test
+ .PHONY: help setup install test migrate seed seed-clean run dev build build-docker deploy down logs clean docker-test
 
 help:
 	@echo "NeverAgain commands"
@@ -8,6 +8,9 @@ help:
 	@echo "  make install     Install backend and frontend dependencies"
 	@echo "  make test        Run Django and frontend validation"
 	@echo "  make migrate     Apply Django migrations"
+	@echo "  make seed        Seed realistic Indian manufacturing data"
+	@echo "  make seed-clean  Reset and reseed NeverAgain data"
+	@echo "  make reset       Clear and restore NeverAgain demo data"
 	@echo "  make run         Start Django and Vite locally"
 	@echo "  make dev         Alias for run"
 	@echo "  make build       Build the production frontend"
@@ -29,6 +32,15 @@ install:
 
 migrate:
 	cd backend && ../.venv/bin/python manage.py migrate
+
+seed:
+	cd backend && ../.venv/bin/python manage.py migrate && ../.venv/bin/python manage.py seed_realistic_data
+
+seed-clean:
+	cd backend && ../.venv/bin/python manage.py migrate && ../.venv/bin/python manage.py seed_realistic_data --clear
+
+reset:
+	make seed-clean
 
 test:
 	cd backend && ../.venv/bin/python manage.py test

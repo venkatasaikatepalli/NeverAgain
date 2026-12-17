@@ -920,7 +920,7 @@ export const INITIAL_STORE_STATE: NeverAgainStoreState = {
   lessonsLearnedCount: 64,
 };
 
-export const SAMPLE_CSV_DATASET = `invoice_ref,client_name,due_date,amount_inr
+export const NEVERAGAIN_CSV_DATASET = `invoice_ref,client_name,due_date,amount_inr
 INV-2026-0901,Vertex Solutions,2026-12-28,185000
 INV-2026-0902,Alpha Technologies,2026-12-30,215000
 INV-2026-0903,Nova Systems,2027-01-05,165000

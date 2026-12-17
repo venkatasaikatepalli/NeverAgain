@@ -437,7 +437,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                       className="w-full px-2.5 py-1.5 rounded-sm text-left text-body-sm text-risk-red-text hover:bg-risk-red-container flex items-center gap-2 cursor-pointer"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
-                      <span>Reset Demonstration Data</span>
+                      <span>Reset NeverAgain Data</span>
                     </button>
                   </div>
                 </div>

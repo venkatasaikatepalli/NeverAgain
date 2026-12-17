@@ -312,7 +312,7 @@ export const DecisionStudioPage: React.FC<DecisionStudioPageProps> = ({
         {/* Quick Use Case Scenarios */}
         <div className="pt-4 border-t border-outline-variant">
           <h3 className="font-label text-label-md text-on-surface mb-2">
-            Test with a quick scenario
+            Exercise a NeverAgain scenario
           </h3>
           <div className="flex flex-col gap-2">
             {QUICK_USE_CASES.map((useCase) => (
