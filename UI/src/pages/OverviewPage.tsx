@@ -415,6 +415,11 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ state, onNavigate })
             </div>
 
             <ul className="flex flex-col gap-3">
+              {state.learningActivity.length === 0 && (
+                <li className="p-3 rounded-sm bg-background border border-outline-variant text-body-sm text-on-surface-variant">
+                  Load a billing cycle or record an outcome to create learning activity.
+                </li>
+              )}
               {state.learningActivity.slice(0, 4).map((item) => {
                 const dotColor =
                   item.dotTone === 'success'

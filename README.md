@@ -312,7 +312,9 @@ The `55%` innovation-plus-Hindsight focus should be demonstrated through a live 
 
 ## Creator
 
-**Venkata Sai Katepalli** — HackwithHyderabad 4.0 solo participant.
+**Venkata Sai Katepalli**
+**Teshu Katepalli**
+**Balaji Kukkapalli**
 
 ---
 

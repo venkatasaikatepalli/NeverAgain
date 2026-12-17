@@ -79,9 +79,51 @@ class HindsightClient:
 
 
 class GroqDecisionAdvisor:
+    def _credential_models(self):
+        keys = getattr(settings, 'GROQ_API_KEYS', [])
+        if not keys:
+            primary = getattr(settings, 'GROQ_API_KEY', '')
+            keys = [primary] if primary else []
+
+        configured = getattr(settings, 'GROQ_MODEL', 'qwen/qwen3.8-27b')
+        models = [configured, 'qwen/qwen3.8-27b', 'allam-2-7b', 'openai/gpt-oss-20b']
+        return list(dict.fromkeys(key for key in keys if key)), list(dict.fromkeys(models))
+
+    def _complete_json(self, system: str, user: object, temperature: float = 0.1, max_tokens: int = 500):
+        import json
+
+        keys, models = self._credential_models()
+        if not keys:
+            return None, 'Groq credentials are not configured.'
+
+        last_error = 'Groq validation unavailable.'
+        for api_key in keys:
+            for model in models:
+                try:
+                    completion = Groq(api_key=api_key).chat.completions.create(
+                        model=model,
+                        response_format={'type': 'json_object'},
+                        messages=[
+                            {'role': 'system', 'content': system},
+                            {'role': 'user', 'content': str(user)},
+                        ],
+                        temperature=temperature,
+                        max_completion_tokens=max_tokens,
+                    )
+                    content = completion.choices[0].message.content
+                    if content:
+                        return json.loads(content), f'Groq {model}'
+                except Exception as exc:
+                    last_error = str(exc)
+                    error_text = str(exc).lower()
+                    if 'rate_limit' not in error_text and '429' not in error_text and 'json_validate_failed' not in error_text:
+                        logger.warning('Groq request failed for model %s: %s', model, exc)
+                    continue
+        return None, last_error
+
     def validate_billing_cycle(self, payload: dict) -> dict:
-        api_key = getattr(settings, 'GROQ_API_KEY', '')
-        if not api_key:
+        keys, _ = self._credential_models()
+        if not keys:
             return {
                 'provider': 'NeverAgain Ledger Validator',
                 'verified': bool(payload.get('invoiceAmount') and payload.get('paymentAmount')),
@@ -90,43 +132,39 @@ class GroqDecisionAdvisor:
                 'observation': payload.get('observation', ''),
                 'lesson': payload.get('lesson', ''),
             }
+
         system = (
             'You are an accounts-receivable evidence validator. '
             'Validate whether an invoice and settlement can be promoted to a verified memory. '
             'Do not infer unprovided bank proof. Return JSON: verified, confidence, reason, observation, lesson.'
         )
-        try:
-            client = Groq(api_key=api_key)
-            completion = client.chat.completions.create(
-                model=getattr(settings, 'GROQ_MODEL', 'openai/gpt-oss-20b'),
-                response_format={'type': 'json_object'},
-                messages=[
-                    {'role': 'system', 'content': system},
-                    {'role': 'user', 'content': str(payload)},
-                ],
-                temperature=0.1,
-                max_completion_tokens=500,
-            )
-            import json
-            result = json.loads(completion.choices[0].message.content)
+        result, provider_or_error = self._complete_json(system, payload)
+        if result:
             result['provider'] = 'Groq'
             result['verified'] = bool(result.get('verified'))
             result['confidence'] = float(result.get('confidence') or 0)
             return result
-        except Exception as exc:
-            logger.warning('Groq cycle validation unavailable: %s', exc)
-            return {
-                'provider': 'NeverAgain Ledger Validator',
-                'verified': bool(payload.get('invoiceAmount') and payload.get('paymentAmount')),
-                'confidence': 0.72,
-                'reason': f'Ledger fallback used after AI validation was unavailable: {exc}',
-                'observation': payload.get('observation', ''),
-                'lesson': payload.get('lesson', ''),
-            }
+
+        error_text = provider_or_error.lower()
+        if 'rate_limit' in error_text or '429' in error_text:
+            reason = 'Groq request limit reached. NeverAgain used ledger reconciliation; retry AI validation after the provider limit resets.'
+        elif 'json_validate_failed' in error_text or 'failed to generate json' in error_text:
+            reason = 'Groq response validation failed. NeverAgain used ledger reconciliation; retry AI validation.'
+        else:
+            reason = 'Groq validation unavailable. NeverAgain used ledger reconciliation and requires evidence review.'
+
+        return {
+            'provider': 'NeverAgain Ledger Validator',
+            'verified': bool(payload.get('invoiceAmount') and payload.get('paymentAmount')),
+            'confidence': 0.72,
+            'reason': reason,
+            'observation': payload.get('observation', ''),
+            'lesson': payload.get('lesson', ''),
+        }
 
     def evaluate(self, payload: dict, memories: list[dict]) -> dict:
-        api_key = getattr(settings, 'GROQ_API_KEY', '')
-        if not api_key:
+        keys, _ = self._credential_models()
+        if not keys:
             return {}
 
         system = (
@@ -135,24 +173,9 @@ class GroqDecisionAdvisor:
             'Return JSON with riskLevel, riskSubtext, recommendedDecision, '
             'recommendedSubtext, summaryBannerText, alternativeActions, missingInformation.'
         )
-        user = {
-            'decision': payload,
-            'memories': memories,
-        }
-        try:
-            client = Groq(api_key=api_key)
-            completion = client.chat.completions.create(
-                model=getattr(settings, 'GROQ_MODEL', 'openai/gpt-oss-120b'),
-                response_format={'type': 'json_object'},
-                messages=[
-                    {'role': 'system', 'content': system},
-                    {'role': 'user', 'content': str(user)},
-                ],
-                temperature=0.2,
-            )
-            import json
-            content = completion.choices[0].message.content
-            return json.loads(content)
-        except Exception as exc:
-            logger.warning('Groq evaluation unavailable: %s', exc)
-            return {}
+        user = {'decision': payload, 'memories': memories}
+        result, provider_or_error = self._complete_json(system, user, temperature=0.2, max_tokens=500)
+        if result:
+            return result
+        logger.warning('Groq evaluation unavailable: %s', provider_or_error)
+        return {}

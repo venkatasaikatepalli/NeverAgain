@@ -68,7 +68,8 @@ REST_FRAMEWORK = {
 }
 
 GROQ_API_KEY = os.getenv('GROQ_API_KEY', '')
-GROQ_MODEL = os.getenv('GROQ_MODEL', 'openai/gpt-oss-20b')
+GROQ_API_KEYS = [key.strip() for key in os.getenv('GROQ_API_KEYS', GROQ_API_KEY).split(',') if key.strip()]
+GROQ_MODEL = os.getenv('GROQ_MODEL', 'qwen/qwen3.8-27b')
 HINDSIGHT_API_URL = os.getenv('HINDSIGHT_API_URL', 'https://api.hindsight.ai').rstrip('/')
 HINDSIGHT_API_KEY = os.getenv('HINDSIGHT_API_KEY', '')
 HINDSIGHT_NAMESPACE = os.getenv('HINDSIGHT_NAMESPACE', 'NeverAgain')

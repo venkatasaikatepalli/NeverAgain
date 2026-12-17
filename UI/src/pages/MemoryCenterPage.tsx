@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Save, TrendingUp } from 'lucide-react';
+import { Save, Sparkles, TrendingUp } from 'lucide-react';
 import { computeOverviewMetrics, listRecordedDecisionsRemote } from '../services/neverAgainApi';
 import { MemoryFilterCategory, NeverAgainStoreState } from '../types/neveragain';
 import { parseInrInput } from '../utils/formatters';
@@ -136,7 +136,8 @@ export const MemoryCenterPage: React.FC<MemoryCenterPageProps> = ({
         <section className="xl:col-span-7 bg-surface rounded-md border border-outline-variant p-5 shadow-sm flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-outline-variant">
             <div>
-              <h2 className="font-headline text-headline-sm text-on-surface">
+              <h2 className="font-headline text-headline-sm text-on-surface flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-intelligence-teal" aria-hidden="true" />
                 Hindsight Memory Timeline
               </h2>
               <p className="font-body text-body-sm text-on-surface-variant">
@@ -213,9 +214,12 @@ export const MemoryCenterPage: React.FC<MemoryCenterPageProps> = ({
                         </span>
                       </div>
                       <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-sm font-label text-label-sm ${badgeClass}`}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-sm font-label text-label-sm ${badgeClass}`}
                       >
-                        {mem.badgeLabel}
+                        {mem.badgeLabel.toLowerCase().includes('ai') && (
+                          <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                        <span>{mem.badgeLabel}</span>
                       </span>
                     </div>
                     <p className="text-body-sm text-on-surface">

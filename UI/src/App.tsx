@@ -10,6 +10,7 @@ import { DataLoadingPage } from './pages/DataLoadingPage';
 import {
   computeOverviewMetrics,
   fetchWorkspaceState,
+  getDataLoadingStatus,
   loadWorkspaceState,
   persistWorkspaceState,
   resetNeverAgainRemote,
@@ -33,6 +34,13 @@ import {
 export default function App() {
   const [state, setState] = useState<NeverAgainStoreState>(() => loadWorkspaceState());
   const [activeRoute, setActiveRoute] = useState<PageRoute>('overview');
+  const [hindsightStatus, setHindsightStatus] = useState({
+    connected: false,
+    verifiedExperiences: 0,
+    indexedEvents: 0,
+    aiValidatedEvents: 0,
+    lastSyncedAt: null as Date | null,
+  });
   const [selectedClientId, setSelectedClientId] = useState<string>(() => {
     const initial = loadWorkspaceState();
     return initial.clients[0]?.id ?? '';
@@ -42,6 +50,35 @@ export default function App() {
     state.clients.find((c) => c.id === selectedClientId) ?? state.clients[0];
 
   const metrics = computeOverviewMetrics(state);
+
+  useEffect(() => {
+    let active = true;
+
+    const refreshHindsightStatus = async () => {
+      try {
+        const loadingStatus = await getDataLoadingStatus();
+        if (!active) return;
+        setHindsightStatus({
+          connected: loadingStatus.hindsight.status !== 'Local fallback',
+          verifiedExperiences: loadingStatus.hindsight.aiValidatedEvents,
+          indexedEvents: loadingStatus.hindsight.indexedEvents,
+          aiValidatedEvents: loadingStatus.hindsight.aiValidatedEvents,
+          lastSyncedAt: new Date(),
+        });
+      } catch {
+        if (active) {
+          setHindsightStatus((current) => ({ ...current, connected: false, lastSyncedAt: new Date() }));
+        }
+      }
+    };
+
+    refreshHindsightStatus();
+    const interval = window.setInterval(refreshHindsightStatus, 30_000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, []);
 
   const handleNavigate = (route: PageRoute, clientId?: string) => {
     if (clientId) {
@@ -233,7 +270,9 @@ export default function App() {
       breadcrumbLabel={currentMeta.breadcrumb}
       pageTitle={currentMeta.title}
       state={state}
-      verifiedExperiencesCount={metrics.verifiedExperiencesCount}
+      verifiedExperiencesCount={hindsightStatus.verifiedExperiences}
+      hindsightConnected={hindsightStatus.connected}
+      hindsightLastSyncedAt={hindsightStatus.lastSyncedAt}
       onNavigate={handleNavigate}
       onPeriodChange={handlePeriodChange}
       onResetDemoData={handleResetDemoData}

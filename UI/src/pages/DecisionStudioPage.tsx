@@ -345,7 +345,8 @@ export const DecisionStudioPage: React.FC<DecisionStudioPageProps> = ({
         {/* Header + Comparison Toggle */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-outline-variant">
           <div>
-            <h2 className="font-headline text-headline-sm text-on-surface">
+            <h2 className="font-headline text-headline-sm text-on-surface flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-intelligence-teal" aria-hidden="true" />
               AI Decision Assessment
             </h2>
             <p className="font-body text-body-sm text-on-surface-variant">
@@ -423,7 +424,7 @@ export const DecisionStudioPage: React.FC<DecisionStudioPageProps> = ({
 
         {/* Comparison Box: What changed because of memory? vs Data-Only Baseline */}
         {assessmentMode === 'hindsight' ? (
-          <div className="p-3.5 rounded-sm bg-teal-container border border-teal-border">
+          <div className="p-3.5 rounded-sm bg-teal-container border border-teal-border ring-1 ring-teal-border/40 shadow-[0_0_0_1px_rgba(20,184,166,0.08)]">
             <div className="flex items-center gap-2 mb-1.5">
               <GitCompare className="w-4 h-4 text-teal-text" aria-hidden="true" />
               <h3 className="font-title text-title-md text-teal-text">

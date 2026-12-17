@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Compass, Dna, Plus, Scale } from 'lucide-react';
+import { Compass, Dna, Plus, Scale, Sparkles } from 'lucide-react';
 import { ClientRecord, NeverAgainStoreState, PageRoute } from '../types/neveragain';
 import { formatInrExact, formatInrLakhs } from '../utils/formatters';
 import { DbClientAccount, importTransactionsDb, onboardClientDb } from '../services/neverAgainApi';
@@ -446,6 +446,11 @@ export const ClientIntelligencePage: React.FC<ClientIntelligencePageProps> = ({
                   <span className="font-label text-label-sm px-2 py-0.5 rounded-sm bg-surface text-teal-text border border-teal-border tabular-nums">
                     {client.dnaObservations.length} Verified Observations
                   </span>
+                </div>
+
+                <div className="mb-3 px-2.5 py-2 rounded-sm bg-surface border border-teal-border text-label-sm text-on-surface-variant flex items-center gap-2">
+                  <Sparkles className="w-3.5 h-3.5 text-intelligence-teal" aria-hidden="true" />
+                  {client.dnaObservations.length > 0 ? 'Database and Hindsight observations; AI fallback remains available.' : 'No verified memory yet; ledger baseline shown.'}
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

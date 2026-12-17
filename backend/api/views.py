@@ -90,6 +90,37 @@ def db_client_to_workspace(client):
             'date': decision.created_at.strftime('%d %b %Y'),
         })
 
+    observations = []
+    for observation in ClientObservation.objects.filter(client=client).order_by('-created_at')[:6]:
+        observations.append({
+            'id': f'obs-{observation.id}',
+            'label': 'AI-VALIDATED OBSERVATION' if observation.is_verified else 'LEDGER OBSERVATION',
+            'text': observation.observation,
+            'refCode': f'OBS-{observation.billing_cycle}',
+            'date': observation.created_at.strftime('%d %b %Y'),
+            'tone': 'success' if observation.is_verified else 'warning',
+        })
+    for outcome in OutcomeRecord.objects.order_by('-created_at'):
+        if client.name in outcome.related_decision:
+            observations.append({
+                'id': f'outcome-{outcome.memory_id}',
+                'label': 'AI-VERIFIED OUTCOME' if outcome.is_verified else 'OUTCOME NEEDING EVIDENCE',
+                'text': f'{outcome.actual_outcome}. {outcome.outcome_description}'.strip(),
+                'refCode': outcome.memory_id,
+                'date': outcome.created_at.strftime('%d %b %Y'),
+                'tone': 'success' if outcome.is_verified else 'warning',
+            })
+
+    if not observations:
+        observations.append({
+            'id': f'ledger-{client.client_id}',
+            'label': 'LEDGER BASELINE',
+            'text': f'{client.name} has ₹{float(outstanding):,.0f} outstanding, ₹{float(overdue):,.0f} overdue, and a {client.payment_terms_days}-day standard payment term.',
+            'refCode': 'LEDGER-AUTO',
+            'date': date.today().strftime('%d %b %Y'),
+            'tone': 'warning' if overdue > 0 else 'neutral',
+        })
+
     initials = ''.join(part[0] for part in client.name.split()[:2]).upper()
     avg_delay = client.payment_terms_days if outstanding > 0 else max(0, client.payment_terms_days - 10)
     return {
@@ -110,11 +141,23 @@ def db_client_to_workspace(client):
         'lastPaymentDate': latest_payment.transaction_date.strftime('%d %b %Y') if latest_payment else 'No payment recorded',
         'currentBillingCycle': date.today().strftime('%b %Y'),
         'series6m': series,
-        'dnaObservations': [],
-        'aiNextAction': {'summary': 'Review open invoices and attach signed PO, UAT, or ledger evidence before extending terms.', 'groundedRefs': []},
+        'dnaObservations': observations[:8],
+        'aiNextAction': {
+            'summary': (
+                f'Reconcile overdue invoices totaling ₹{float(overdue):,.0f} and attach a valid UTR or signed PO/UAT evidence before approving new exposure.'
+                if overdue > 0 else
+                'Continue monitored payment terms and retain ledger evidence for the next billing cycle.'
+            ),
+            'groundedRefs': [item['refCode'] for item in observations[:3]],
+        },
         'invoices': invoice_preview,
         'ledger': ledger,
-        'interactions': [],
+        'interactions': [{
+            'id': f'int-{interaction.id}',
+            'title': interaction.title,
+            'summary': interaction.summary,
+            'date': interaction.created_at.strftime('%d %b %Y'),
+        } for interaction in ClientInteraction.objects.filter(client=client).order_by('-created_at')[:12]],
         'historicalDecisions': historical,
     }
 
@@ -161,7 +204,30 @@ def workspace(request):
         'proposedAmountInr': float(decision.proposed_amount_inr),
         'date': decision.created_at.strftime('%d %b %Y'),
     } for decision in db_decisions]
-    state.setdefault('learningActivity', [])
+    learning_activity = []
+    for outcome in db_outcomes[:8]:
+        client_name = next((client.name for client in ClientAccount.objects.all() if client.name in outcome.related_decision), 'NeverAgain Client')
+        learning_activity.append({
+            'id': f'act-{outcome.memory_id}',
+            'dotTone': 'success' if outcome.is_verified else 'warning',
+            'titlePrefix': 'AI-verified outcome retained for ' if outcome.is_verified else 'Evidence needed for ',
+            'clientName': client_name,
+            'titleSuffix': '',
+            'refCode': outcome.memory_id,
+            'date': outcome.created_at.strftime('%d %b %Y'),
+        })
+    for event in HindsightIndexEvent.objects.select_related('client').order_by('-created_at')[:8]:
+        learning_activity.append({
+            'id': f'act-event-{event.id}',
+            'dotTone': 'teal' if event.status.startswith('Synced') else 'warning',
+            'titlePrefix': 'Billing cycle indexed for ',
+            'clientName': event.client.name,
+            'titleSuffix': f' ({event.billing_cycle})',
+            'refCode': f'NA-HS-{event.billing_cycle}',
+            'date': event.created_at.strftime('%d %b %Y'),
+        })
+    learning_activity.sort(key=lambda item: item['date'], reverse=True)
+    state['learningActivity'] = learning_activity[:8]
     state.setdefault('uploadedPreviewRows', [])
     state.setdefault('previousImports', [])
     state.setdefault('experiencesRecalledCount', 0)
@@ -502,6 +568,32 @@ def next_test_suite_step(request):
     return Response(test_suite_event_payload(run, event))
 
 
+def create_cycle_interactions(client, billing_cycle, invoice, payment, ai_validation):
+    verified = bool(ai_validation.get('verified'))
+    interactions = [
+        (
+            f'Invoice issued · {billing_cycle}',
+            f'{client.name} received invoice {invoice.transaction_id} for ₹{invoice.amount_inr:,.0f}; it was assigned the billing-cycle review record.',
+        ),
+        (
+            f'Settlement follow-up · {billing_cycle}',
+            f'NeverAgain checked payment reference {payment.reference} and followed up for UTR, PO, or UAT evidence before promotion to verified memory.' if not verified else
+            f'NeverAgain validated payment reference {payment.reference} and reconciliation evidence for the billing cycle.',
+        ),
+        (
+            f'Settlement reconciled · {billing_cycle}',
+            f'Invoice settlement is ₹{payment.amount_inr:,.0f} against ₹{invoice.amount_inr:,.0f}; AI status: {"verified" if verified else "needs evidence"}.',
+        ),
+    ]
+    for title, summary in interactions:
+        ClientInteraction.objects.get_or_create(
+            client=client,
+            billing_cycle=billing_cycle,
+            title=title,
+            defaults={'summary': summary},
+        )
+
+
 @api_view(['GET'])
 def data_loading_status(request):
     clients = []
@@ -621,10 +713,7 @@ def load_billing_cycle(request):
         client=client, billing_cycle=billing_cycle,
         defaults={'observation': validated_observation, 'is_verified': ai_verified},
     )
-    ClientInteraction.objects.update_or_create(
-        client=client, billing_cycle=billing_cycle,
-        defaults={'title': f'Billing cycle {billing_cycle} review', 'summary': f'Reviewed invoice {invoice.transaction_id} and payment {payment.transaction_id}.'},
-    )
+    create_cycle_interactions(client, billing_cycle, invoice, payment, ai_validation)
     decision_id = f'NA-CYCLE-{client.code}-{billing_cycle}'
     DecisionRecord.objects.update_or_create(
         decision_id=decision_id,
@@ -743,7 +832,7 @@ def load_all_billing_cycles(request):
             validated_lesson = ai_validation.get('lesson') or f'NeverAgain observed {client.risk_level} payment behavior and a settlement ratio of {payment.amount_inr / base_amount:.2f}.'
 
             ClientObservation.objects.update_or_create(client=client, billing_cycle=billing_cycle, defaults={'observation': validated_observation, 'is_verified': ai_verified})
-            ClientInteraction.objects.update_or_create(client=client, billing_cycle=billing_cycle, defaults={'title': f'Billing cycle {billing_cycle} review', 'summary': f'Reviewed invoice {invoice.transaction_id} and payment {payment.transaction_id}.'})
+            create_cycle_interactions(client, billing_cycle, invoice, payment, ai_validation)
             decision_id = f'NA-CYCLE-{client.code}-{billing_cycle}'
             DecisionRecord.objects.update_or_create(decision_id=decision_id, defaults={'client_id': client.client_id, 'decision_type': 'Review billing cycle', 'choice': 'Monitor settlement', 'proposed_amount_inr': base_amount})
             OutcomeRecord.objects.update_or_create(memory_id=f'NA-OUTCOME-{client.code}-{billing_cycle}', defaults={'related_decision': f'{decision_id} — {client.name}', 'actual_outcome': f'Settlement loaded: ₹{payment.amount_inr:,.0f}', 'amount_recovered_inr': payment.amount_inr, 'is_verified': ai_verified, 'supporting_evidence': f"{payment.reference} · AI: {ai_validation.get('reason', 'Validated locally')}", 'outcome_description': f"Billing cycle {billing_cycle} invoice and payment reconciliation; confidence {float(ai_validation.get('confidence') or 0):.0%}."})

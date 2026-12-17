@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Database, RefreshCw, Search } from 'lucide-react';
+import { CheckCircle2, Database, RefreshCw, Search, Sparkles } from 'lucide-react';
 import { DataLoadingStatus, getDataLoadingStatus, loadAllBillingCycles, loadBillingCycle } from '../services/neverAgainApi';
 
 export const DataLoadingPage: React.FC = () => {
@@ -71,7 +71,7 @@ export const DataLoadingPage: React.FC = () => {
           </button>
         </div>
 
-        <div className="px-4 py-3 rounded-md bg-teal-container border border-teal-border">
+        <div className="px-4 py-3 rounded-md bg-teal-container border border-teal-border ring-1 ring-teal-border/40">
           <h3 className="font-title text-title-md text-on-surface">What this feature does</h3>
           <p className="font-body text-body-sm text-on-surface-variant mt-1">Load real NeverAgain billing activity incrementally by India client and billing cycle. Each action writes invoice/payment transactions to SQLite, then synchronizes an observation, interaction, decision, outcome, learning, and Hindsight recall event.</p>
         </div>
@@ -121,11 +121,14 @@ export const DataLoadingPage: React.FC = () => {
               <span>Hindsight events: <strong className="text-on-surface">{selectedClient?.hindsightEventCount ?? 0}</strong></span>
             </div>
           </div>
-          <div className="p-4 rounded-sm border border-outline-variant bg-background">
+          <div className="p-4 rounded-sm border border-outline-variant bg-background ring-1 ring-teal-border/30">
             <div className="flex items-center gap-2"><Search className="w-4 h-4 text-teal-text" /><h3 className="font-title text-title-md text-on-surface">Hindsight synchronization</h3></div>
             <p className="text-body-sm text-on-surface mt-2">{status?.hindsight.status ?? 'Checking'} · {status?.hindsight.namespace}</p>
             <p className="text-body-sm text-on-surface-variant">Indexed events: {status?.hindsight.indexedEvents ?? 0} · Synced: {status?.hindsight.syncedEvents ?? 0} · Local fallback: {status?.hindsight.localFallbackEvents ?? 0}</p>
-            <p className="text-body-sm text-success-green-text mt-1">AI-verified memories: {status?.hindsight.aiValidatedEvents ?? 0}</p>
+            <p className="text-body-sm text-success-green-text mt-1 flex items-center gap-1.5">
+              <Sparkles className="w-4 h-4" aria-hidden="true" />
+              AI-verified memories: {status?.hindsight.aiValidatedEvents ?? 0}
+            </p>
             <div className="grid grid-cols-2 gap-x-3 gap-y-1 mt-2 text-body-sm text-on-surface-variant">
               <span>Observations: {status?.hindsight.observationCount ?? 0}</span>
               <span>Interactions: {status?.hindsight.interactionCount ?? 0}</span>
@@ -137,8 +140,15 @@ export const DataLoadingPage: React.FC = () => {
             {latest && (
               <div className="mt-2 text-body-sm text-on-surface-variant">
                 <p>Latest: {latest.clientName} · {latest.billingCycle} · {latest.status}</p>
-                <p>AI validation: {latest.aiValidation?.verified ? 'Verified' : 'Needs evidence'} · {typeof latest.aiValidation?.provider === 'string' ? latest.aiValidation.provider : 'Pending'} · Confidence {typeof latest.aiValidation?.confidence === 'number' ? `${Math.round(latest.aiValidation.confidence * 100)}%` : 'Pending'}</p>
-                {typeof latest.aiValidation?.reason === 'string' && <p className="mt-1">{latest.aiValidation.reason}</p>}
+                <p className="flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-success-green-text" aria-hidden="true" />
+                  <span>AI validation: {latest.aiValidation?.verified ? 'Verified' : 'Needs evidence'} · {typeof latest.aiValidation?.provider === 'string' ? latest.aiValidation.provider : 'Pending'} · Confidence {typeof latest.aiValidation?.confidence === 'number' ? `${Math.round(latest.aiValidation.confidence * 100)}%` : 'Pending'}</span>
+                </p>
+                {typeof latest.aiValidation?.reason === 'string' && (
+                  <p className="mt-1 px-2.5 py-2 rounded-sm bg-surface border border-warning-amber/50 text-warning-amber-text">
+                    {latest.aiValidation.reason}
+                  </p>
+                )}
               </div>
             )}
           </div>
