@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Brain, Database, GitCompare, Sparkles } from 'lucide-react';
-import { evaluateDecisionApi } from '../services/neverAgainApi';
+import { evaluateDecisionApi, evaluateDecisionRemote } from '../services/neverAgainApi';
 import {
   DecisionEvaluationResponse,
   DecisionType,
@@ -29,6 +29,36 @@ const DECISION_TYPES: DecisionType[] = [
   'Prioritize invoice collection',
   'Resolve billing dispute',
   'Review client financial exposure',
+];
+
+const QUICK_USE_CASES = [
+  {
+    label: 'Verbal credit risk',
+    clientId: 'vertex-solutions',
+    decisionType: 'Extend client credit' as DecisionType,
+    amountText: '₹3,50,000',
+    description: 'Extend 45-day net credit terms for Phase 2 despite two open overdue invoices.',
+    justification: 'Account team reports a ₹18L expansion pipeline if delivery continues.',
+    additionalContext: 'Prior procurement lead change; UAT sign-off pending; no signed PO.',
+  },
+  {
+    label: 'PO dispute hold',
+    clientId: 'alpha-technologies',
+    decisionType: 'Resolve billing dispute' as DecisionType,
+    amountText: '₹2,24,000',
+    description: 'Resolve a 20% milestone holdback on the latest enterprise invoice.',
+    justification: 'Timesheet and PO documents may be incomplete or submitted after the ERP cutoff.',
+    additionalContext: 'AP requires PO annexure and signed timesheets before the milestone can clear.',
+  },
+  {
+    label: 'Low-risk renewal',
+    clientId: 'horizon-consulting',
+    decisionType: 'Continue service delivery' as DecisionType,
+    amountText: '₹1,40,000',
+    description: 'Renew monthly delivery without increasing financial controls.',
+    justification: 'Recent payment behavior improved and executive escalation recovered prior arrears.',
+    additionalContext: 'Continue itemized deliverable logs and standard 30-day terms.',
+  },
 ];
 
 export const DecisionStudioPage: React.FC<DecisionStudioPageProps> = ({
@@ -80,16 +110,21 @@ export const DecisionStudioPage: React.FC<DecisionStudioPageProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialClientId]);
 
-  const handleAnalyze = () => {
-    const res = evaluateDecisionApi(state, {
+  const handleAnalyze = async () => {
+    const request = {
       clientId,
       decisionType,
       proposedAmountInr: parseInrInput(amountText),
       description,
       justification,
       additionalContext,
-    });
-    setEvaluation(res);
+    };
+    try {
+      const res = await evaluateDecisionRemote(request);
+      setEvaluation(res);
+    } catch {
+      setEvaluation(evaluateDecisionApi(state, request));
+    }
     setToastMessage(null);
   };
 
@@ -116,6 +151,16 @@ export const DecisionStudioPage: React.FC<DecisionStudioPageProps> = ({
       : activeAssessment.riskTone === 'warning'
         ? 'bg-warning-amber-container border-warning-amber text-warning-amber-text'
         : 'bg-success-green-container border-success-green text-success-green-text';
+
+  const applyQuickUseCase = (useCase: (typeof QUICK_USE_CASES)[number]) => {
+    setClientId(useCase.clientId);
+    setDecisionType(useCase.decisionType);
+    setAmountText(useCase.amountText);
+    setDescription(useCase.description);
+    setJustification(useCase.justification);
+    setAdditionalContext(useCase.additionalContext);
+    setToastMessage(null);
+  };
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
@@ -263,6 +308,36 @@ export const DecisionStudioPage: React.FC<DecisionStudioPageProps> = ({
             <span>Analyze Decision</span>
           </button>
         </form>
+
+        {/* Quick Use Case Scenarios */}
+        <div className="pt-4 border-t border-outline-variant">
+          <h3 className="font-label text-label-md text-on-surface mb-2">
+            Test with a quick scenario
+          </h3>
+          <div className="flex flex-col gap-2">
+            {QUICK_USE_CASES.map((useCase) => (
+              <button
+                key={useCase.label}
+                onClick={() => {
+                  applyQuickUseCase(useCase);
+
+                  const evalResult = evaluateDecisionApi(state, {
+                    clientId: useCase.clientId,
+                    decisionType: useCase.decisionType,
+                    proposedAmountInr: parseInrInput(useCase.amountText),
+                    description: useCase.description,
+                    justification: useCase.justification,
+                    additionalContext: useCase.additionalContext,
+                  });
+                  setEvaluation(evalResult);
+                }}
+                className="flex-1 px-3.5 py-2 rounded-sm bg-primary text-on-primary hover:bg-primary-soft font-label text-label-md transition-colors duration-150 cursor-pointer"
+              >
+                {useCase.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </section>
 
       {/* RIGHT PANEL: AI Decision Assessment (7 cols) */}

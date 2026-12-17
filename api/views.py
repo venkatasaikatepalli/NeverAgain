@@ -1,0 +1,210 @@
+from django.shortcuts import render
+import csv
+import io
+from datetime import date
+from decimal import Decimal
+
+from django.conf import settings
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
+
+from .models import DecisionRecord, OutcomeRecord, WorkspaceSnapshot
+from .services import GroqDecisionAdvisor, HindsightClient
+
+
+def get_state():
+    snapshot, _ = WorkspaceSnapshot.objects.get_or_create(key='default')
+    return snapshot
+
+
+@api_view(['GET', 'POST'])
+def workspace(request):
+    snapshot = get_state()
+    if request.method == 'POST':
+        snapshot.state = request.data
+        snapshot.save(update_fields=['state', 'updated_at'])
+    return Response(snapshot.state)
+
+
+@api_view(['POST'])
+def evaluate_decision(request):
+    snapshot = get_state()
+    state = snapshot.state or {}
+    payload = request.data
+    clients = state.get('clients') or []
+    client = next((c for c in clients if c.get('id') == payload.get('clientId')), clients[0] if clients else {})
+    memories = state.get('memories') or []
+    open_outstanding = int(client.get('outstandingInr') or 0)
+    proposed = max(0, int(payload.get('proposedAmountInr') or 0))
+    total = open_outstanding + proposed
+    config = state.get('settings') or {}
+    cfo_threshold = int(config.get('cfoReviewThresholdInr') or 500000)
+    delay_trigger = int(config.get('highRiskDelayTriggerDays') or 25)
+    is_high = client.get('riskLevel') == 'High Risk' or int(client.get('avgDelayDays') or 0) >= delay_trigger
+    is_medium = client.get('riskLevel') == 'Medium Risk'
+
+    recalled = HindsightClient().recall(
+        config.get('memoryBankNamespace', settings.HINDSIGHT_NAMESPACE),
+        client.get('name', ''), payload.get('description', ''), memories,
+    )
+    groq = GroqDecisionAdvisor().evaluate(payload, recalled)
+    hindsight_risk = groq.get('riskLevel') or (
+        'High Risk (Escalated)' if is_high else
+        ('Medium-High Risk' if is_medium and total >= cfo_threshold else
+         ('Medium Risk' if is_medium else 'Low Risk'))
+    )
+    dna = client.get('dnaObservations') or []
+    invoice_refs = [i.get('invoiceId') for i in (client.get('invoices') or [])[:2]]
+    memory_refs = [d.get('refCode') for d in dna[:2]]
+
+    return Response({
+        'clientId': client.get('id'), 'clientName': client.get('name'),
+        'openOutstandingInr': open_outstanding, 'proposedAmountInr': proposed,
+        'totalExposureInr': total,
+        'dataOnly': {
+            'riskLevel': 'Medium Risk' if is_high else 'Low Risk',
+            'riskTone': 'warning' if is_high else 'success',
+            'riskSubtext': 'Based on current ledger only',
+            'recommendedDecision': 'Approve Standard Credit' if is_high else 'Approve Request',
+            'recommendedSubtext': 'Set 15-day automated reminder',
+            'summaryBannerTitle': 'Data-Only Baseline (No Hindsight Memory)',
+            'summaryBannerText': f"Evaluated only on ledger balances and {int(client.get('avgDelayDays') or 0)}-day average delay.",
+            'currentDataObservations': [
+                f"{int(client.get('overdueInr') or 0):,} INR overdue.",
+                f"Average payment delay is {int(client.get('avgDelayDays') or 0)} days ({client.get('paymentTrend', '')}).",
+            ],
+            'relevantHistoricalExperiences': [],
+            'successfulInterventions': {'text': 'No historical intervention playbook loaded in Data-Only mode.', 'ref': '—'},
+            'failedInterventions': {'text': 'Historical failure patterns omitted in Data-Only baseline.', 'ref': '—'},
+            'alternativeActions': 'Proceed only with standard terms and automated reminder.',
+            'missingInformation': 'Historical commitment and dispute track record.',
+            'evidenceReferences': [{'code': code, 'isMemory': False} for code in invoice_refs],
+        },
+        'hindsightMemory': {
+            'riskLevel': hindsight_risk,
+            'riskTone': 'danger' if is_high or 'High' in str(hindsight_risk) else ('warning' if is_medium or 'Medium' in str(hindsight_risk) else 'success'),
+            'riskSubtext': groq.get('riskSubtext') or ('Escalated by organizational memory' if is_high else 'Calibrated by verified Memory'),
+            'recommendedDecision': groq.get('recommendedDecision') or ('Approve with Conditions' if is_high else ('Approve with Milestone Check' if is_medium else 'Approve Standard Terms')),
+            'recommendedSubtext': groq.get('recommendedSubtext') or 'Attach relevant evidence and sign-off packs',
+            'summaryBannerTitle': 'What changed because of memory?',
+            'summaryBannerText': groq.get('summaryBannerText') or f"Hindsight recalled prior patterns and commitments for {client.get('name', '')} before assessing the proposed commitment.",
+            'currentDataObservations': [f"{int(client.get('overdueInr') or 0):,} INR overdue.", f"Total exposure reaches {total:,} INR."],
+            'relevantHistoricalExperiences': [
+                {'ref': m.get('refCode') or m.get('id') or 'MEMORY', 'text': m.get('text') or m.get('lessonLearned') or m.get('situation') or ''}
+                for m in recalled[:3]
+            ],
+            'successfulInterventions': {
+                'text': next((d.get('text') for d in dna if d.get('tone') == 'success'), client.get('aiNextAction', {}).get('summary', 'No successful intervention found.')),
+                'ref': next((d.get('refCode') for d in dna if d.get('tone') == 'success'), '—'),
+            },
+            'failedInterventions': {
+                'text': next((d.get('text') for d in dna if d.get('tone') == 'danger'), 'No failed intervention found.'),
+                'ref': next((d.get('refCode') for d in dna if d.get('tone') == 'danger'), '—'),
+            },
+            'alternativeActions': groq.get('alternativeActions') or 'Hold delivery milestone until documentary sign-offs are complete.',
+            'missingInformation': groq.get('missingInformation') or payload.get('additionalContext') or 'Written authorization and signed UAT confirmation.',
+            'evidenceReferences': [{'code': code, 'isMemory': False} for code in invoice_refs] + [{'code': code, 'isMemory': True} for code in memory_refs],
+        },
+    })
+
+
+@api_view(['POST'])
+def record_decision(request):
+    snapshot = get_state()
+    state = snapshot.state or {}
+    payload = request.data
+    clients = state.get('clients') or [{}]
+    client = next((c for c in clients if c.get('id') == payload.get('clientId')), clients[0])
+    sequence = 95 + len(state.get('pendingDecisions') or [])
+    decision_id = f'DEC-2026-0{sequence}'
+    DecisionRecord.objects.create(decision_id=decision_id, client_id=client.get('id', ''), decision_type=payload.get('decisionType', ''), choice=payload.get('choice', ''), proposed_amount_inr=Decimal(str(payload.get('proposedAmountInr') or 0)))
+    pending = {'id': decision_id, 'label': f"{decision_id} — {client.get('name')} ({payload.get('decisionType')})", 'clientId': client.get('id'), 'clientName': client.get('name'), 'decisionType': payload.get('decisionType'), 'choice': payload.get('choice'), 'proposedAmountInr': int(payload.get('proposedAmountInr') or 0), 'date': date.today().strftime('%d %b %Y')}
+    state['pendingDecisions'] = [pending] + state.get('pendingDecisions', [])
+    state['experiencesRecalledCount'] = int(state.get('experiencesRecalledCount') or 0) + 2
+    snapshot.state = state
+    snapshot.save(update_fields=['state', 'updated_at'])
+    return Response({'decisionId': decision_id, 'state': state})
+
+
+@api_view(['POST'])
+def record_outcome(request):
+    snapshot = get_state()
+    state = snapshot.state or {}
+    payload = request.data
+    verified = str(payload.get('verificationStatus', '')).startswith('Verified')
+    index = 149 + len(state.get('memories') or [])
+    memory_id = f'EXP-2026-{index}' if verified else f"OBS-2026-{40 + len(state.get('memories') or [])}"
+    clients = state.get('clients') or [{}]
+    matched = next((c for c in clients if payload.get('relatedDecisionLabel', '').find(c.get('name', '')) >= 0), clients[0])
+    success = payload.get('actualOutcome') in ('Recovered in full', 'Partial recovery')
+    amount = Decimal(str(payload.get('amountRecoveredInr') or 0))
+    memory = {'id': memory_id, 'clientId': matched.get('id'), 'clientName': matched.get('name'), 'date': date.today().strftime('%d %b %Y'), 'categories': (['successful' if success else 'failed', 'client'] if verified else ['org']), 'badgeLabel': 'Verified Outcome' if verified else 'Unverified Observation', 'badgeTone': ('success' if success else 'danger') if verified else 'warning', 'situation': payload.get('relatedDecisionLabel', '').split('—')[0].strip(), 'decision': payload.get('actualOutcome'), 'outcome': f"{payload.get('outcomeDescription', '')} ({payload.get('financialImpact', '')})", 'lessonLearned': f"Verified ledger evidence ({payload.get('supportingEvidence', '')}) confirms {payload.get('actualOutcome', '').lower()}." if verified else None, 'statusNote': None if verified else 'Pending ledger / UTR verification before promotion to verified memory.', 'isVerified': verified}
+    HindsightClient().retain(state.get('settings', {}).get('memoryBankNamespace', settings.HINDSIGHT_NAMESPACE), memory)
+    OutcomeRecord.objects.create(memory_id=memory_id, related_decision=payload.get('relatedDecisionLabel', ''), actual_outcome=payload.get('actualOutcome', ''), amount_recovered_inr=amount, is_verified=verified, supporting_evidence=payload.get('supportingEvidence', ''), outcome_description=payload.get('outcomeDescription', ''))
+    state['memories'] = [memory] + state.get('memories', [])
+    if verified:
+        state['lessonsLearnedCount'] = int(state.get('lessonsLearnedCount') or 0) + 1
+    for client in state.get('clients', []):
+        if client.get('id') == matched.get('id') and verified and success:
+            recovered = min(int(amount), int(client.get('overdueInr') or 0))
+            client['totalCollectedInr'] = int(client.get('totalCollectedInr') or 0) + recovered
+            client['outstandingInr'] = max(0, int(client.get('outstandingInr') or 0) - recovered)
+            client['overdueInr'] = max(0, int(client.get('overdueInr') or 0) - recovered)
+    snapshot.state = state
+    snapshot.save(update_fields=['state', 'updated_at'])
+    return Response({'memoryId': memory_id, 'state': state})
+
+
+@api_view(['POST'])
+def stage_csv(request):
+    file = request.FILES.get('file')
+    if not file:
+        return Response({'detail': 'CSV file is required.'}, status=400)
+    reader = csv.DictReader(io.StringIO(file.read().decode('utf-8-sig')))
+    seen = set()
+    preview = []
+    accepted = duplicate = invalid = missing = total = 0
+    for index, row in enumerate(reader):
+        total = index + 1
+        invoice_id = (row.get('invoiceId') or row.get('invoice_id') or row.get('invoice') or f'ROW-{index + 1}').strip()
+        client_name = (row.get('clientName') or row.get('client_name') or row.get('client') or '').strip()
+        due_date = (row.get('dueDate') or row.get('due_date') or '').strip()
+        try:
+            amount = int(float((row.get('amountInr') or row.get('amount') or '0').replace(',', '').replace('₹', '') or 0))
+        except ValueError:
+            amount = 0
+        if not client_name:
+            missing += 1
+            preview.append({'invoiceId': invoice_id, 'clientName': '— (Missing)', 'dueDate': due_date or '—', 'amountInr': amount, 'validationStatus': 'Missing Required Client', 'statusTone': 'danger', 'isMissingClient': True})
+        elif invoice_id in seen:
+            duplicate += 1
+            preview.append({'invoiceId': invoice_id, 'clientName': client_name, 'dueDate': due_date, 'amountInr': amount, 'validationStatus': 'Duplicate Invoice ID', 'statusTone': 'danger'})
+        else:
+            try:
+                date.fromisoformat(due_date)
+                valid_date = True
+            except ValueError:
+                valid_date = False
+            if not valid_date:
+                invalid += 1
+                preview.append({'invoiceId': invoice_id, 'clientName': client_name, 'dueDate': due_date, 'amountInr': amount, 'validationStatus': 'Invalid Date Warning', 'statusTone': 'warning', 'hasInvalidDate': True})
+            else:
+                accepted += 1
+                preview.append({'invoiceId': invoice_id, 'clientName': client_name, 'dueDate': due_date, 'amountInr': amount, 'validationStatus': 'Accepted', 'statusTone': 'success'})
+        seen.add(invoice_id)
+
+    rejected = duplicate + invalid + missing
+    snapshot = get_state()
+    state = snapshot.state or {}
+    state.update({'stagedFileName': file.name, 'stagedRowCount': total, 'acceptedCount': accepted, 'rejectedCount': rejected, 'duplicateIdsCount': duplicate, 'invalidDatesCount': invalid, 'missingValuesCount': missing, 'uploadedPreviewRows': preview[:8]})
+    snapshot.state = state
+    snapshot.save(update_fields=['state', 'updated_at'])
+    return Response({'fileName': file.name, 'totalRows': total, 'acceptedCount': accepted, 'rejectedCount': rejected, 'duplicateIdsCount': duplicate, 'invalidDatesCount': invalid, 'missingValuesCount': missing, 'previewRows': preview[:8]})
+@api_view(['GET'])
+def integration_status(request):
+    groq_ready = bool(getattr(settings, 'GROQ_API_KEY', ''))
+    hindsight_ready = bool(getattr(settings, 'HINDSIGHT_API_KEY', '')) and bool(getattr(settings, 'HINDSIGHT_API_URL', ''))
+    return Response({
+        'groq': {'status': 'configured' if groq_ready else 'missing-key', 'model': getattr(settings, 'GROQ_MODEL', '')},
+        'hindsight': {'status': 'configured' if hindsight_ready else 'missing-key', 'namespace': getattr(settings, 'HINDSIGHT_NAMESPACE', '')},
+    })

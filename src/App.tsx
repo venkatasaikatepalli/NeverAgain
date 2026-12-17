@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AppShell } from './components/AppShell';
 import { ClientIntelligencePage } from './pages/ClientIntelligencePage';
 import { DataCenterPage } from './pages/DataCenterPage';
@@ -8,9 +8,13 @@ import { OverviewPage } from './pages/OverviewPage';
 import { SettingsPage } from './pages/SettingsPage';
 import {
   computeOverviewMetrics,
+  fetchWorkspaceState,
   loadWorkspaceState,
+  persistWorkspaceState,
   recordHumanDecisionInState,
+  recordHumanDecisionRemote,
   recordOutcomeInState,
+  recordOutcomeRemote,
   resetWorkspaceState,
   saveSettingsInState,
   saveWorkspaceState,
@@ -127,6 +131,10 @@ export default function App() {
   }) => {
     const { nextState, decisionId } = recordHumanDecisionInState(state, params);
     setState(nextState);
+    recordHumanDecisionRemote(params).then((remote) => {
+      setState(remote.state);
+      saveWorkspaceState(remote.state);
+    }).catch(() => undefined);
     return decisionId;
   };
 
@@ -141,6 +149,10 @@ export default function App() {
   }) => {
     const { nextState, memoryId } = recordOutcomeInState(state, params);
     setState(nextState);
+    recordOutcomeRemote(params).then((remote) => {
+      setState(remote.state);
+      saveWorkspaceState(remote.state);
+    }).catch(() => undefined);
     return memoryId;
   };
 
@@ -177,6 +189,26 @@ export default function App() {
   };
 
   const currentMeta = routeMeta[activeRoute];
+
+  useEffect(() => {
+    let active = true;
+    fetchWorkspaceState().then((remote) => {
+      if (!active) return;
+      if (remote) {
+        setState(remote);
+        saveWorkspaceState(remote);
+      } else {
+        persistWorkspaceState(state).catch(() => undefined);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    persistWorkspaceState(state).catch(() => undefined);
+  }, [state]);
 
   return (
     <AppShell

@@ -12,7 +12,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
-import { getSampleCsvText, parseCsvIngestion } from '../services/neverAgainApi';
+import { getSampleCsvText, parseCsvIngestion, stageCsvRemote } from '../services/neverAgainApi';
 import { NeverAgainStoreState, PageRoute, UploadedPreviewRow } from '../types/neveragain';
 import { formatInrExact } from '../utils/formatters';
 
@@ -79,6 +79,9 @@ export const DataCenterPage: React.FC<DataCenterPageProps> = ({
         }
       };
       reader.readAsText(file);
+      stageCsvRemote(file).then((parsed) => {
+        onStageDataset(parsed);
+      }).catch(() => undefined);
     } else {
       // Stage Excel workbook metadata with sample validation preview
       const parsed = parseCsvIngestion(getSampleCsvText(), file.name);

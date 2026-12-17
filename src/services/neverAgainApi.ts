@@ -13,26 +13,59 @@ import {
 import { formatInrCompactL, formatInrExact } from '../utils/formatters';
 
 const STORAGE_KEY = 'neveragain_workspace_state_v1';
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api').replace(/\/$/, '');
+
+async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_BASE}${path}`, init);
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(detail || `API request failed (${response.status})`);
+  }
+  return response.json() as Promise<T>;
+}
+
+export function normalizeWorkspaceState(candidate?: Partial<NeverAgainStoreState> | null): NeverAgainStoreState {
+  const seed = structuredClone(INITIAL_STORE_STATE);
+  const seedByClientId = new Map(seed.clients.map((client) => [client.id, client]));
+  const candidateClients = Array.isArray(candidate?.clients) ? candidate.clients : [];
+  const candidateByClientId = new Map(candidateClients.map((client) => [client.id, client]));
+
+  const mergedClients = seed.clients.map((seedClient) => ({
+    ...seedClient,
+    ...(candidateByClientId.get(seedClient.id) ?? {}),
+  }));
+
+  for (const candidateClient of candidateClients) {
+    if (!seedByClientId.has(candidateClient.id)) mergedClients.push(candidateClient);
+  }
+
+  return {
+    ...seed,
+    ...(candidate ?? {}),
+    clients: mergedClients,
+    memories: Array.isArray(candidate?.memories) ? candidate.memories : seed.memories,
+    learningActivity: Array.isArray(candidate?.learningActivity) ? candidate.learningActivity : seed.learningActivity,
+    pendingDecisions: Array.isArray(candidate?.pendingDecisions) ? candidate.pendingDecisions : seed.pendingDecisions,
+    uploadedPreviewRows: Array.isArray(candidate?.uploadedPreviewRows) ? candidate.uploadedPreviewRows : seed.uploadedPreviewRows,
+    previousImports: Array.isArray(candidate?.previousImports) ? candidate.previousImports : seed.previousImports,
+    settings: { ...seed.settings, ...(candidate?.settings ?? {}) },
+  };
+}
 
 export function loadWorkspaceState(): NeverAgainStoreState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      return structuredClone(INITIAL_STORE_STATE);
-    }
-    const parsed = JSON.parse(raw) as NeverAgainStoreState;
-    if (!parsed || !Array.isArray(parsed.clients) || parsed.clients.length === 0) {
-      return structuredClone(INITIAL_STORE_STATE);
-    }
-    return parsed;
+    if (!raw) return normalizeWorkspaceState(INITIAL_STORE_STATE);
+    return normalizeWorkspaceState(JSON.parse(raw) as Partial<NeverAgainStoreState>);
   } catch {
-    return structuredClone(INITIAL_STORE_STATE);
+    return normalizeWorkspaceState(INITIAL_STORE_STATE);
   }
 }
 
 export function saveWorkspaceState(state: NeverAgainStoreState): void {
+  const normalized = normalizeWorkspaceState(state);
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
   } catch {
     // Ignore storage quota errors
   }
@@ -61,10 +94,10 @@ export function computeOverviewMetrics(state: NeverAgainStoreState) {
 
   const monthlyTotals = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((month, idx) => {
     const invoicedLakhs = Number(
-      state.clients.reduce((sum, c) => sum + (c.series6m[idx]?.invoicedLakhs ?? 0), 0).toFixed(1)
+      state.clients.reduce((sum, c) => sum + ((c.series6m?.[idx]?.invoicedLakhs) ?? 0), 0).toFixed(1)
     );
     const collectedLakhs = Number(
-      state.clients.reduce((sum, c) => sum + (c.series6m[idx]?.collectedLakhs ?? 0), 0).toFixed(1)
+      state.clients.reduce((sum, c) => sum + ((c.series6m?.[idx]?.collectedLakhs) ?? 0), 0).toFixed(1)
     );
     return { month, invoicedLakhs, collectedLakhs };
   });
@@ -479,4 +512,76 @@ export function saveSettingsInState(
   };
   saveWorkspaceState(nextState);
   return nextState;
+}
+
+export async function fetchWorkspaceState(): Promise<NeverAgainStoreState | null> {
+  try {
+    const remote = await apiRequest<NeverAgainStoreState>('/workspace/');
+    if (!remote || !Object.keys(remote).length) return null;
+
+    return normalizeWorkspaceState(remote);
+  } catch {
+    return null;
+  }
+}
+
+export async function persistWorkspaceState(state: NeverAgainStoreState): Promise<void> {
+  const normalized = normalizeWorkspaceState(state);
+  await apiRequest('/workspace/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(normalized),
+  });
+}
+
+export async function evaluateDecisionRemote(req: DecisionEvaluationRequest): Promise<DecisionEvaluationResponse> {
+  return apiRequest<DecisionEvaluationResponse>('/decisions/evaluate/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(req),
+  });
+}
+
+export async function recordHumanDecisionRemote(params: {
+  clientId: string;
+  decisionType: DecisionEvaluationRequest['decisionType'];
+  proposedAmountInr: number;
+  choice: HumanDecisionChoice;
+}): Promise<{ decisionId: string; state: NeverAgainStoreState }> {
+  return apiRequest('/decisions/record/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+}
+
+export async function recordOutcomeRemote(params: {
+  relatedDecisionLabel: string;
+  actualOutcome: string;
+  amountRecoveredInr: number;
+  financialImpact: string;
+  verificationStatus: string;
+  outcomeDescription: string;
+  supportingEvidence: string;
+}): Promise<{ memoryId: string; state: NeverAgainStoreState }> {
+  return apiRequest('/outcomes/record/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+}
+
+export async function stageCsvRemote(file: File): Promise<{
+  fileName: string;
+  totalRows: number;
+  acceptedCount: number;
+  rejectedCount: number;
+  duplicateIdsCount: number;
+  invalidDatesCount: number;
+  missingValuesCount: number;
+  previewRows: UploadedPreviewRow[];
+}> {
+  const form = new FormData();
+  form.append('file', file);
+  return apiRequest('/imports/csv/', { method: 'POST', body: form });
 }
